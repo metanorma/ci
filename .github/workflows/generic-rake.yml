@@ -83,6 +83,13 @@ jobs:
   prepare:
     uses: metanorma/ci/.github/workflows/prepare-rake.yml@main
 
+  # rhoella is the stack's locale layer; a gemspec or Gemfile that declares
+  # twitter_cldr / cldr-plurals-runtime-rb again fails here, for every gem on
+  # this template (metanorma/ci#578, rhoella/rhoella#24).
+  locale-layer-gate:
+    name: Locale layer gate (no twitter_cldr)
+    uses: metanorma/ci/.github/workflows/locale-layer-gate.yml@main
+
   rake:
     name: Test on Ruby ${{ matrix.ruby.version }} ${{ matrix.os }}
     runs-on: ${{ matrix.os }}

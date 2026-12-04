@@ -1,0 +1,43 @@
+# The locale-layer gate: rhoella is the stack's locale layer (Fluent engine,
+# sealed CLDR package, UCA collation, number config — rhoella/rhoella#24), and
+# twitter_cldr left every consumer (metanorma/isodoc#949). This gate fails the
+# run when any gemspec or Gemfile in the checkout declares twitter_cldr,
+# cldr-plurals-runtime-rb or references TwitterCldr again.
+#
+# Wired into generic-rake.yml so every gem on the shared rake template carries
+# it without an edit; callable on its own (workflow_dispatch / workflow_call)
+# for repositories that do not use the template.
+name: locale-layer-gate
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: No twitter_cldr / cldr-plurals declarations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan every gemspec and Gemfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          # every tracked *.gemspec and Gemfile, at any depth (monorepos included)
+          mapfile -t files < <(git ls-files | grep -E '(^|/)(Gemfile|[^/]+\.gemspec)$' || true)
+          status=0
+          for f in "${files[@]}"; do
+            if grep -nE 'twitter_cldr|cldr-plurals|TwitterCldr' "$f"; then
+              echo "::error file=$f::declares twitter_cldr / cldr-plurals-runtime-rb — rhoella is the locale layer (rhoella/rhoella#24, metanorma/isodoc#949)"
+              status=1
+            fi
+          done
+          if [ "$status" -ne 0 ]; then
+            echo "The locale layer gate failed: remove the twitter_cldr / cldr-plurals-runtime-rb declaration(s) above and use rhoella (https://github.com/rhoella/rhoella)."
+            exit 1
+          fi
+          echo "locale layer gate: ${#files[@]} gemspec/Gemfile files scanned, no twitter_cldr or cldr-plurals declarations."
