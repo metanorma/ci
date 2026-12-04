@@ -10,6 +10,7 @@ Shared GitHub Actions workflows and composite actions for building, testing, and
 |----------|---------|
 | [`generic-rake.yml`](docs/generic-rake.md) | Run `bundle exec rake` across a Ruby version × OS matrix |
 | [`prepare-rake.yml`](docs/prepare-rake.md) | Tag detection, foreign-PR detection, test matrix resolution |
+| [`locale-layer-gate.yml`](docs/locale-layer-gate.md) | Fail any gemspec or Gemfile that declares twitter_cldr / cldr-plurals again (called by `generic-rake.yml`) |
 | [`dependent-rake.yml`](.github/workflows/dependent-rake.yml) | Test downstream gems against the current gem |
 | [`monorepo-rake.yml`](.github/workflows/monorepo-rake.yml) | Test matrix for monorepo gems |
 | [`mn-processor-rake.yml`](.github/workflows/mn-processor-rake.yml) | Rake for Metanorma processor repos |
@@ -160,6 +161,7 @@ jobs:
 |------|---------------|
 | `prepare-rake.yml` | Detect tags, foreign PRs, resolve test matrix |
 | `generic-rake.yml` | Run test matrix |
+| `locale-layer-gate.yml` | Fail on any twitter_cldr / cldr-plurals declaration in a gemspec or Gemfile |
 | `rubygems-release.yml` | Bump + tag + publish (atomic) |
 | `monorepo-rubygems-release.yml` | Same as rubygems-release.yml for monorepo gems |
 
