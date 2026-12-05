@@ -32,15 +32,17 @@ name: bot-pr-merge
 on:
   workflow_call:
     inputs:
+      # A job output is a string: a number-typed input rejects it
+      # ("Unexpected value '71'") and the merge job never starts
       pr-number:
         description: Number of the PR to watch and merge.
         required: true
-        type: number
+        type: string
       interval:
         description: Poll interval (seconds) while watching checks.
         required: false
-        type: number
-        default: 30
+        type: string
+        default: "30"
       merge-method:
         description: One of squash | merge | rebase.
         required: false
