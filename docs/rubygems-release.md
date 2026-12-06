@@ -211,18 +211,31 @@ The heuristic lives in a composite action. Consumers of `rubygems-release.yml` n
 ## Trusted Publisher coordinates (ci#451)
 
 The OIDC preflight matches the OIDC token against the Trusted Publisher
-entry configured on rubygems.org for the gem. The three coordinates must
-match the CONSUMER repo's setup exactly — the preflight error does not
-say which one mismatched:
+entry configured on rubygems.org for the gem. The four coordinates must
+match exactly — the preflight error does not say which one mismatched,
+and the action prints the same sentence for every refusal of the exchange:
 
 | Coordinate | Required value |
 |---|---|
-| Repository | the consumer repo (`metanorma/<gem-repo>`), never `metanorma/ci` |
-| Workflow filename | the consumer's own `.github/workflows/release.yml` — **not** `metanorma/ci/.github/workflows/rubygems-release.yml` |
-| Environment | the `environment` input, verbatim (empty string when not passed) |
+| GitHub Repository | the consumer repo (`metanorma/<gem-repo>`) — the token's `repository` claim; never `metanorma/ci` |
+| Workflow Repository | `metanorma/ci` — the repository of the reusable workflow, because the job runs inside it |
+| Workflow filename | `rubygems-release.yml` — the reusable's own filename, **not** the consumer's `release.yml` |
+| Environment | the `environment` input, verbatim; leave it empty when it is not passed |
 
-A TP entry naming the reusable's own path never matches: the OIDC token
-carries the calling workflow's filename, which is always the consumer's
-`release.yml`. When the `rubygems-api-key` secret is present the
-preflight is skipped entirely (the API-key path needs no Trusted
-Publisher entry).
+rubygems.org reads the workflow from the token's `job_workflow_ref` claim,
+which for a job that runs inside a called workflow names the reusable's
+path — `metanorma/ci/.github/workflows/rubygems-release.yml` — and, when
+that repository differs from the consumer's, requires the entry to carry
+the workflow repository too (`OIDC::TrustedPublisher::GitHubAction.for_claims`
+in rubygems/rubygems.org). A TP entry naming the consumer's own
+`release.yml` therefore never matches this reusable.
+
+Settled by dispatches on 2026-10-28 (the thread of ci#451): the entry of
+lutaml/lutaml-jsonschema — workflow repository `metanorma/ci`, workflow
+filename `rubygems-release.yml` — passes the preflight and the train runs
+end to end; the entries of metanorma/metanorma-plugin-asyncapi and
+metanorma/metanorma-plugin-openapi — workflow repository `metanorma/ci`,
+workflow filename `release.yml` — fail it. The section first written here
+stated the opposite and is corrected by this one. When the
+`rubygems-api-key` secret is present the preflight is skipped entirely
+(the API-key path needs no Trusted Publisher entry).
