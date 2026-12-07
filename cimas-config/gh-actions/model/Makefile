@@ -1,50 +1,26 @@
 #!make
-ifeq ($(OS),Windows_NT)
-SHELL := pwsh -NoProfile
-RM    := Remove-Item -ErrorAction Ignore -Force
-else
-SHELL := /bin/bash
-RM    := rm -f
-endif
-
 SRC := $(wildcard models/*.lml)
 
-PNG := $(patsubst models/%.lml,images/%.png,$(SRC))
+SVG := $(patsubst models/%.lml,images/%.svg,$(SRC))
 
-all: $(PNG) verify-images
+all: $(SVG) verify-images
 
-images/%.png: models/%.lml
-	lutaml-lml generate $< -o $@ -t png
+images/%.svg: models/%.lml
+	lutaml-lml generate $< --layout elk -o $@ -t svg
 
-# Defensive content-type check. The lutaml CLI happily writes Graphviz dot
-# source into a .png output path when the wrong flag is passed (the bug
-# fixed by metanorma/ci#303 — text content in files named *.png, with
-# `make all` still exiting 0). This target asserts each generated PNG
-# actually starts with the PNG magic bytes, so the same class of bug fails
-# CI loudly instead of passing silently. See metanorma/ci#302 for the
-# broader "make-exits-0-but-output-malformed" pattern.
-ifeq ($(OS),Windows_NT)
-verify-images:
-	@echo "verify-images: skipped on Windows (file(1) not standard)"
-else
-verify-images: $(PNG)
-	@count=0; bad=0; \
-	for f in $(PNG); do \
-	  if [ -z "$$f" ]; then continue; fi; \
-	  count=$$((count+1)); \
-	  if ! file -b "$$f" | grep -q "^PNG image data"; then \
-	    echo "ERROR: $$f is not a valid PNG (file -b reports: $$(file -b "$$f"))" >&2; \
-	    bad=$$((bad+1)); \
-	  fi; \
-	done; \
-	if [ $$bad -gt 0 ]; then \
-	  echo "verify-images: $$bad of $$count file(s) failed PNG content check" >&2; \
-	  exit 1; \
-	fi; \
-	echo "verify-images: $$count PNG file(s) verified"
-endif
+# Defensive content-type check (the ci#302/#303 gate, restated for SVG).
+# The retired lutaml-lml PNG renderer silently wrote Graphviz dot source
+# into .png output paths while `make all` still exited 0 (ci#303 — text
+# content in files named *.png), and truncated renderer output has the
+# same pass-silently risk. Every generated diagram must parse as SVG —
+# root element svg, positive size, at least one node — so malformed
+# output fails the build loudly. Ruby + stdlib REXML behaves identically
+# on every CI OS, so the file(1)-based Windows skip is retired with the
+# PNG renderer.
+verify-images: $(SVG)
+	ruby -rrexml/document -e 'bad=0;count=0;Dir.glob(ARGV).sort.each{|p|begin;root=REXML::Document.new(File.read(p)).root;w=root.attributes["width"].to_f;h=root.attributes["height"].to_f;ok=root.name=="svg"&&w>0&&h>0&&!root.get_elements("//rect").empty?;rescue StandardError;ok=false;end;unless ok;warn "ERROR: #{p} is not a valid SVG";bad+=1;end;count+=1};exit 1 if bad>0;warn "verify: #{count} SVG file(s) OK"' $(SVG)
 
 clean:
-	$(RM) images/*.png
+	rm -f images/*.svg
 
 .PHONY: clean verify-images all
