@@ -1,0 +1,85 @@
+name: html-parity
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/html-parity.yml
+      - scripts/html_parity.py
+      - scripts/html_content.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    name: IEC HTML content parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - name: Install IEC renderers
+        run: |
+          export BUNDLE_GEMFILE="$RUNNER_TEMP/html-parity.Gemfile"
+          echo "BUNDLE_GEMFILE=$BUNDLE_GEMFILE" >> "$GITHUB_ENV"
+          cat > "$BUNDLE_GEMFILE" <<'GEMFILE'
+          source "https://rubygems.org"
+          gem "metanorma-iec", "2.9.8"
+          gem "metanorma-core", "0.2.15"
+          gem "metanorma-document", "0.5.29"
+          GEMFILE
+          bundle install --jobs 4
+      - name: Render the same IEC presentation XML with both engines
+        run: |
+          bundle exec ruby <<'RUBY'
+          require "fileutils"
+          require "metanorma-iec"
+          require "metanorma/iec/html"
+          require "metanorma-core"
+
+          source = <<~ADOC
+            = HTML parity sample
+            :docnumber: 99999
+            :doctype: international-standard
+            :edition: 1
+            :language: en
+            :script: Latn
+            :nodoc:
+            :no-isobib-cache:
+
+            == Scope
+
+            This document demonstrates IEC HTML content parity.
+          ADOC
+
+          FileUtils.mkdir_p("parity-work")
+          semantic = Asciidoctor.convert(source, backend: :iec, header_footer: true)
+          presentation = Metanorma::Core::Isodoc.create(:iec, lang: "en", script: "Latn")
+            .convert("parity-work/sample.xml", semantic, true)
+
+          %i[isodoc document].each do |engine|
+            output = "parity-work/#{engine}"
+            FileUtils.mkdir_p(output)
+            converter = Metanorma::Core::Isodoc.create(:iec, lang: "en", script: "Latn",
+                                                     presxml: false, html_engine: engine)
+            converter.convert("parity-work/sample.presentation.xml", presentation, false,
+                              "#{output}/sample.html")
+            abort "#{engine} produced no HTML" unless File.size?("#{output}/sample.html")
+          end
+          RUBY
+      - name: Compare HTML text
+        id: compare
+        run: |
+          python3 scripts/html_parity.py iec --mode content --max-missing 0 \
+            --isodoc-dir parity-work/isodoc --document-dir parity-work/document \
+            --out-dir parity-signoff
+      - name: Upload content parity report
+        if: ${{ !cancelled() && steps.compare.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: html-parity-iec
+          path: parity-signoff/iec.content.json
+          if-no-files-found: error
