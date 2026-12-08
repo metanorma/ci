@@ -33,6 +33,14 @@ jobs:
           ruby-version: '3.3'
 
       - run: ./gemver-to-semver.rb --self-test
+  test-parity-scripts:
+    name: Test parity scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - run: python3 -m unittest discover -s scripts/tests
+
   test-composite:
     name: Test composite actions ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
