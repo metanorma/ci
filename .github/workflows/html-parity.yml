@@ -17,17 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      PARITY_HARNESS: parity-harness/scripts/html_parity.py
+      PARITY_HARNESS: scripts/html_parity.py
     steps:
       - uses: actions/checkout@v6
-      - name: Check out the parity harness
-        uses: actions/checkout@v6
-        with:
-          repository: metanorma/ci
-          # TEMP: harness from feat/html-parity-507 @ f5729ba1618846f8a581fc944ce0bee4acb9e8ed until ci#545 merges; switch to the in-repo path then.
-          ref: f5729ba1618846f8a581fc944ce0bee4acb9e8ed
-          path: parity-harness
-          persist-credentials: false
       - name: Verify the harness passes matching text and reports lost text
         run: |
           fixtures="$(dirname "$PARITY_HARNESS")/tests/fixtures/content"
