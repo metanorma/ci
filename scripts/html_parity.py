@@ -81,12 +81,13 @@ def diff_dirs(isodoc_dir, document_dir, max_diff_lines=40):
     a, b = _files(isodoc_dir), _files(document_dir)
     res = []
     for rel in sorted(set(a) | set(b)):
+        na = normalize_html(_read(a[rel])) if rel in a else None
         if rel not in b:
             res.append({"path": rel, "status": "only-isodoc"})
         elif rel not in a:
             res.append({"path": rel, "status": "only-document"})
         else:
-            na, nb = normalize_html(_read(a[rel])), normalize_html(_read(b[rel]))
+            nb = normalize_html(_read(b[rel]))
             if na == nb:
                 res.append({"path": rel, "status": "identical",
                             "sha256": hashlib.sha256(na.encode()).hexdigest()})
@@ -95,6 +96,8 @@ def diff_dirs(isodoc_dir, document_dir, max_diff_lines=40):
                                               "isodoc", "document", lineterm="", n=1))
                 res.append({"path": rel, "status": "differs", "diff_lines": len(d),
                             "diff": d[:max_diff_lines]})
+        if na is not None and not na.strip():
+            res[-1]["legacy_empty"] = True
     return res
 
 
@@ -121,7 +124,7 @@ def diff_dirs_content(isodoc_dir, document_dir, skip_classes=html_content.DEFAUL
 def conclusion(files):
     if not files:
         return "no-html"
-    if all(f["status"] == "only-document" for f in files):
+    if all(f["status"] == "only-document" or f.get("legacy_empty", False) for f in files):
         return "no-baseline"
     return "parity" if all(f["status"] == "identical" for f in files) else "divergent"
 

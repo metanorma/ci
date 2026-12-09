@@ -21,6 +21,7 @@ text. MathML is canonicalized to "[math: <tokens>]", keeping its element
 structure (mrow wrappers are transparent). Every img, and every svg or object
 inside a figure, becomes a "[figure]" block so a lost figure is a missing block.
 """
+import html
 import re
 import unicodedata
 from collections import Counter, defaultdict
@@ -103,14 +104,15 @@ class _Blocks(HTMLParser):
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag in VOID:
-            if tag == "br" and not self.skip and self.math is None:
+            if tag == "br" and not self._hidden(a) and self.math is None:
                 self.buf.append(" ")
             elif tag == "img" and not self._hidden(a):
                 self._figure()
             return
         if tag in FIGURE_TAGS and not self._hidden(a) and any(t == "figure" for t, _ in self.stack):
             self._figure()
-        skipped = tag in ALWAYS_SKIP or self._hidden(a)
+        skipped = (tag in ALWAYS_SKIP or self._hidden(a)
+                   or (self.math is not None and tag in MATH_SKIP))
         self.stack.append((tag, skipped))
         if skipped:
             self.skip += 1
@@ -157,7 +159,7 @@ class _Blocks(HTMLParser):
             return
         if self.math is not None:
             if not any(t in MATH_SKIP for t, _ in self.stack):
-                self.math.append("".join(data.split()))
+                self.math.append(html.escape("".join(data.split()), quote=False))
             return
         self.buf.append(data)
 
