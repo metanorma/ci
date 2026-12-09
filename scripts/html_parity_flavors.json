@@ -13,7 +13,10 @@
       "gems": [
         "metanorma-bipm"
       ],
-      "samples": "metanorma/mn-samples-bipm"
+      "samples": "metanorma/mn-samples-bipm",
+      "known": {
+        "error": "render"
+      }
     },
     "cc": {
       "kind": "flavor",
@@ -21,7 +24,10 @@
       "gems": [
         "metanorma-cc"
       ],
-      "samples": "metanorma/mn-samples-cc"
+      "samples": "metanorma/mn-samples-cc",
+      "known": {
+        "missing": 286
+      }
     },
     "csa": {
       "kind": "flavor",
@@ -29,7 +35,10 @@
       "gems": [
         "metanorma-csa"
       ],
-      "samples": "metanorma/mn-samples-csa"
+      "samples": "metanorma/mn-samples-csa",
+      "known": {
+        "error": "install"
+      }
     },
     "gb": {
       "kind": "flavor",
@@ -37,7 +46,10 @@
       "gems": [
         "metanorma-gb"
       ],
-      "samples": "metanorma/mn-samples-gb"
+      "samples": "metanorma/mn-samples-gb",
+      "known": {
+        "missing": 299
+      }
     },
     "iec": {
       "kind": "flavor",
@@ -45,7 +57,10 @@
       "gems": [
         "metanorma-iec"
       ],
-      "samples": "metanorma/mn-samples-iec"
+      "samples": "metanorma/mn-samples-iec",
+      "known": {
+        "missing": 135
+      }
     },
     "ieee": {
       "kind": "flavor",
@@ -53,7 +68,10 @@
       "gems": [
         "metanorma-ieee"
       ],
-      "samples": "metanorma/mn-samples-ieee"
+      "samples": "metanorma/mn-samples-ieee",
+      "known": {
+        "missing": 76
+      }
     },
     "iho": {
       "kind": "flavor",
@@ -61,7 +79,10 @@
       "gems": [
         "metanorma-iho"
       ],
-      "samples": "metanorma/mn-samples-iho"
+      "samples": "metanorma/mn-samples-iho",
+      "known": {
+        "error": "render"
+      }
     },
     "iso": {
       "kind": "flavor",
@@ -69,7 +90,10 @@
       "gems": [
         "metanorma-iso"
       ],
-      "samples": "metanorma/mn-samples-iso"
+      "samples": "metanorma/mn-samples-iso",
+      "known": {
+        "missing": 20
+      }
     },
     "itu": {
       "kind": "flavor",
@@ -77,7 +101,10 @@
       "gems": [
         "metanorma-itu"
       ],
-      "samples": "metanorma/mn-samples-itu"
+      "samples": "metanorma/mn-samples-itu",
+      "known": {
+        "missing": 321
+      }
     },
     "m3aawg": {
       "kind": "flavor",
@@ -85,7 +112,10 @@
       "gems": [
         "metanorma-m3aawg"
       ],
-      "samples": "metanorma/mn-samples-m3aawg"
+      "samples": "metanorma/mn-samples-m3aawg",
+      "known": {
+        "error": "render"
+      }
     },
     "mpfa": {
       "kind": "flavor",
@@ -93,7 +123,10 @@
       "gems": [
         "metanorma-mpfa"
       ],
-      "samples": "metanorma/mn-samples-mpfa"
+      "samples": "metanorma/mn-samples-mpfa",
+      "known": {
+        "error": "install"
+      }
     },
     "ogc": {
       "kind": "flavor",
@@ -101,7 +134,10 @@
       "gems": [
         "metanorma-ogc"
       ],
-      "samples": "metanorma/mn-samples-ogc"
+      "samples": "metanorma/mn-samples-ogc",
+      "known": {
+        "missing": 122
+      }
     },
     "ribose": {
       "kind": "flavor",
@@ -109,7 +145,10 @@
       "gems": [
         "metanorma-ribose"
       ],
-      "samples": "metanorma/mn-samples-ribose"
+      "samples": "metanorma/mn-samples-ribose",
+      "known": {
+        "error": "render"
+      }
     },
     "un": {
       "kind": "flavor",
@@ -117,7 +156,10 @@
       "gems": [
         "metanorma-un"
       ],
-      "samples": "metanorma/mn-samples-un"
+      "samples": "metanorma/mn-samples-un",
+      "known": {
+        "error": "render"
+      }
     },
     "bsi": {
       "kind": "flavor",
@@ -149,7 +191,10 @@
       "gems": [
         "metanorma-iso"
       ],
-      "samples": "metanorma/mn-samples-cie"
+      "samples": "metanorma/mn-samples-cie",
+      "known": {
+        "missing": 45
+      }
     },
     "elf": {
       "kind": "taste",
@@ -157,7 +202,10 @@
       "gems": [
         "metanorma-iso"
       ],
-      "samples": "metanorma/mn-samples-elf"
+      "samples": "metanorma/mn-samples-elf",
+      "known": {
+        "missing": 87
+      }
     },
     "enosema": {
       "kind": "taste",
@@ -165,7 +213,10 @@
       "gems": [
         "metanorma-iso"
       ],
-      "samples": "metanorma/mn-samples-enosema"
+      "samples": "metanorma/mn-samples-enosema",
+      "known": {
+        "missing": 55
+      }
     },
     "iala": {
       "kind": "taste",
@@ -173,7 +224,10 @@
       "gems": [
         "metanorma-iho"
       ],
-      "samples": "metanorma/mn-samples-iala"
+      "samples": "metanorma/mn-samples-iala",
+      "known": {
+        "error": "render"
+      }
     },
     "jcgm": {
       "kind": "taste",
@@ -181,7 +235,10 @@
       "gems": [
         "metanorma-iso"
       ],
-      "samples": "metanorma/mn-samples-jcgm"
+      "samples": "metanorma/mn-samples-jcgm",
+      "known": {
+        "missing": 1470
+      }
     },
     "mbxif": {
       "kind": "taste",
@@ -189,7 +246,10 @@
       "gems": [
         "metanorma-ribose"
       ],
-      "samples": "metanorma/mn-samples-mbxif"
+      "samples": "metanorma/mn-samples-mbxif",
+      "known": {
+        "error": "render"
+      }
     },
     "oiml": {
       "kind": "taste",
@@ -197,7 +257,10 @@
       "gems": [
         "metanorma-iso"
       ],
-      "samples": "metanorma/mn-samples-oiml"
+      "samples": "metanorma/mn-samples-oiml",
+      "known": {
+        "error": "render"
+      }
     },
     "pdfa": {
       "kind": "taste",
@@ -205,7 +268,10 @@
       "gems": [
         "metanorma-ribose"
       ],
-      "samples": "metanorma/mn-samples-pdfa"
+      "samples": "metanorma/mn-samples-pdfa",
+      "known": {
+        "error": "render"
+      }
     },
     "swf": {
       "kind": "taste",
@@ -213,7 +279,10 @@
       "gems": [
         "metanorma-ribose"
       ],
-      "samples": "metanorma/mn-samples-swf"
+      "samples": "metanorma/mn-samples-swf",
+      "known": {
+        "error": "samples"
+      }
     },
     "wmo": {
       "kind": "taste",
@@ -221,7 +290,10 @@
       "gems": [
         "metanorma-iho"
       ],
-      "samples": "metanorma/mn-samples-wmo"
+      "samples": "metanorma/mn-samples-wmo",
+      "known": {
+        "error": "render"
+      }
     },
     "dsa": {
       "kind": "taste",

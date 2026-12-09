@@ -8,7 +8,7 @@ Subcommands (config: html_parity_flavors.json next to this file):
   report RESULTS_DIR          check every flavor, write a Markdown summary to
                               stdout, exit 1 on any failure
 """
-import argparse, json, os, sys
+import argparse, json, os, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.join(HERE, "html_parity_flavors.json")
@@ -34,11 +34,13 @@ def gemfile(cfg, flavor):
     return "\n".join(lines) + "\n"
 
 
-def record(flavor, install, render, work, out):
-    """install/render are step outcomes (success|failure|skipped)."""
+def record(flavor, samples, install, render, work, out):
+    """samples/install/render are step outcomes (success|failure|skipped)."""
     res = {"flavor": flavor}
     sign = os.path.join(out, f"{flavor}.content.json")
-    if install != "success":
+    if samples != "success":
+        res.update(state="error", stage="samples")
+    elif install != "success":
         res.update(state="error", stage="install")
     elif render != "success":
         res.update(state="error", stage="render")
@@ -53,6 +55,9 @@ def record(flavor, install, render, work, out):
     else:
         res.update(state="error", stage="compare")
     os.makedirs(out, exist_ok=True)
+    for name in ("documents.txt", "failed.txt"):   # keep them with the uploaded result
+        if os.path.exists(os.path.join(work, name)):
+            shutil.copy(os.path.join(work, name), os.path.join(out, f"{flavor}.{name}"))
     with open(os.path.join(out, f"{flavor}.result.json"), "w") as fh:
         json.dump(res, fh, indent=2)
         fh.write("\n")
@@ -124,6 +129,7 @@ def main(argv=None):
     sub.add_parser("gemfile").add_argument("flavor")
     r = sub.add_parser("record")
     r.add_argument("flavor")
+    r.add_argument("--samples", required=True)
     r.add_argument("--install", required=True)
     r.add_argument("--render", required=True)
     r.add_argument("--work", required=True)
@@ -137,7 +143,7 @@ def main(argv=None):
     elif a.cmd == "gemfile":
         sys.stdout.write(gemfile(cfg, a.flavor))
     elif a.cmd == "record":
-        record(a.flavor, a.install, a.render, a.work, a.out)
+        record(a.flavor, a.samples, a.install, a.render, a.work, a.out)
     else:
         text, ok = report(cfg, a.results)
         sys.stdout.write(text)

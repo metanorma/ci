@@ -57,6 +57,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Check out the public samples
+        id: samples
+        continue-on-error: true
         uses: actions/checkout@v6
         with:
           repository: ${{ matrix.samples }}
@@ -67,6 +69,7 @@ jobs:
           ruby-version: "3.4"
       - name: Install the flavor gems
         id: install
+        if: steps.samples.outcome == 'success'
         continue-on-error: true
         run: |
           export BUNDLE_GEMFILE="$RUNNER_TEMP/html-parity.Gemfile"
@@ -93,16 +96,13 @@ jobs:
         run: |
           mkdir -p parity-work
           python3 scripts/html_parity_matrix.py record "$FLAVOR" \
-            --install "${{ steps.install.outcome }}" --render "${{ steps.render.outcome }}" \
+            --samples "${{ steps.samples.outcome }}" --install "${{ steps.install.outcome }}" --render "${{ steps.render.outcome }}" \
             --work parity-work --out parity-signoff
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: html-parity-${{ matrix.flavor }}
-          path: |
-            parity-signoff/
-            parity-work/documents.txt
-            parity-work/failed.txt
+          path: parity-signoff/
           if-no-files-found: error
 
   summary:

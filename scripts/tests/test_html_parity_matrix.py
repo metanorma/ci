@@ -56,8 +56,9 @@ class MatrixTest(unittest.TestCase):
 
     def test_record_marks_install_and_render_errors(self):
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(pm.record("a", "failure", "skipped", d, d)["stage"], "install")
-            self.assertEqual(pm.record("a", "success", "failure", d, d)["stage"], "render")
+            self.assertEqual(pm.record("a", "success", "failure", "skipped", d, d)["stage"], "install")
+            self.assertEqual(pm.record("a", "failure", "skipped", "skipped", d, d)["stage"], "samples")
+            self.assertEqual(pm.record("a", "success", "success", "failure", d, d)["stage"], "render")
 
 
 if __name__ == "__main__":
