@@ -215,7 +215,7 @@
       ],
       "samples": "metanorma/mn-samples-enosema",
       "known": {
-        "missing": 55
+        "missing": 19
       }
     },
     "iala": {

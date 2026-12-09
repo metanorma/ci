@@ -54,6 +54,14 @@ class MatrixTest(unittest.TestCase):
             self.assertTrue(ok)
             self.assertIn("| p | flavor | NOT-RUN |", text)
 
+    def test_enosema_rejects_regression_to_previous_loss_count(self):
+        entry = CFG["flavors"]["enosema"]
+        result = {"state": "compared", "documents": 3,
+                  "conclusion": "content-missing", "missing": 19}
+        self.assertEqual(self.v(entry, result), "KNOWN")
+        self.assertEqual(self.v(entry, dict(result, missing=55)), "FAIL")
+        self.assertEqual(self.v(entry, dict(result, missing=18)), "FAIL")
+
     def test_record_marks_install_and_render_errors(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(pm.record("a", "success", "failure", "skipped", d, d)["stage"], "install")
