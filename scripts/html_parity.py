@@ -1,33 +1,25 @@
 #!/usr/bin/env python3
 """Two-engine HTML parity gate (ci#507, epic metanorma/metanorma#692).
 
-Render one flavor's mn-samples manifest twice, once with
-`html_engine: isodoc` and once with `html_engine: document`, normalize the
-HTML, diff it per file and write a per-flavor sign-off artifact.
+Compare the HTML that the legacy (isodoc) engine and the document engine
+produced for one flavor, per file, and write a per-flavor sign-off artifact.
+Rendering is not done here: callers render both folders first (see
+.github/workflows/html-parity.yml).
 
 Usage:
-  html_parity.py FLAVOR [--samples-dir DIR] [--out-dir DIR]
-  html_parity.py FLAVOR --isodoc-dir DIR --document-dir DIR   (diff only)
+  html_parity.py FLAVOR --isodoc-dir DIR --document-dir DIR [--mode content|markup] [--out-dir DIR]
 
 The ci#504 harness (render-baseline.yml) hashes raw bytes and has no HTML
 normalization; the normalization here (normalize_html) is the single
 implementation to share with it once its canonicalizers land.
 """
-import argparse, difflib, hashlib, json, os, re, subprocess, sys
+import argparse, difflib, hashlib, html, json, os, re, sys
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import html_content
 
-ENGINES = ("isodoc", "document")
-# {engine} and {out} are substituted. The engine-selection mechanism is
-# metanorma/metanorma#680 (metanorma-core#31); override with --render-cmd
-# if it lands as something other than this env var.
-DEFAULT_RENDER_CMD = (
-    "METANORMA_HTML_ENGINE={engine} "
-    "metanorma site generate --agree-to-terms -o {out}"
-)
 _TS = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?")
 _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
@@ -46,7 +38,7 @@ class _Norm(HTMLParser):
             v = self._vol(v or "")
             if k == "class":
                 v = " ".join(sorted(v.split()))
-            parts.append(f'{k}="{v}"')
+            parts.append(f'{k}="{html.escape(v, quote=True)}"')
         self.lines.append(f"<{tag}{' ' if parts else ''}{' '.join(parts)}>")
         if tag in ("pre", "textarea"):
             self.pre += 1
@@ -57,9 +49,10 @@ class _Norm(HTMLParser):
             self.pre -= 1
 
     def handle_data(self, data):
-        text = data if self.pre else " ".join(data.split())
-        if text:
-            self.lines.append(self._vol(text))
+        # Keep one leading/trailing space: "a <b>b</b>" and "a<b>b</b>" differ.
+        text = data if self.pre else re.sub(r"\s+", " ", data)
+        if text.strip():
+            self.lines.append(html.escape(self._vol(text), quote=False))
 
     # comments, doctype, PIs are dropped deliberately
 
@@ -113,7 +106,8 @@ def diff_dirs_content(isodoc_dir, document_dir, skip_classes=html_content.DEFAUL
     res = []
     for rel in sorted(set(a) | set(b)):
         if rel not in b:
-            res.append({"path": rel, "status": "only-isodoc", "missing": 0,
+            res.append({"path": rel, "status": "only-isodoc",
+                        "missing": len(html_content.extract_blocks(_read(a[rel]), skip_classes, skip_ids)),
                         "legacy_blocks": len(html_content.extract_blocks(_read(a[rel]), skip_classes, skip_ids))})
         elif rel not in a:
             res.append({"path": rel, "status": "only-document"})
@@ -127,15 +121,13 @@ def diff_dirs_content(isodoc_dir, document_dir, skip_classes=html_content.DEFAUL
 def conclusion(files):
     if not files:
         return "no-html"
+    if all(f["status"] == "only-document" for f in files):
+        return "no-baseline"
     return "parity" if all(f["status"] == "identical" for f in files) else "divergent"
 
 
-def render(flavor, engine, samples_dir, out, cmd_tpl):
-    os.makedirs(out, exist_ok=True)
-    cmd = cmd_tpl.format(engine=engine, out=out, flavor=flavor)
-    r = subprocess.run(cmd, shell=True, cwd=samples_dir)
-    if r.returncode != 0:
-        raise SystemExit(f"render failed (engine={engine}, rc={r.returncode}): {cmd}")
+def signoff_path(flavor, out_dir, mode):
+    return os.path.join(out_dir, f"{flavor}.json" if mode == "markup" else f"{flavor}.content.json")
 
 
 def write_signoff(flavor, files, out_dir, mode="markup", max_missing=0):
@@ -143,15 +135,15 @@ def write_signoff(flavor, files, out_dir, mode="markup", max_missing=0):
     counts = {}
     for f in files:
         counts[f["status"]] = counts.get(f["status"], 0) + 1
-    doc = {"flavor": flavor, "engines": list(ENGINES), "conclusion": conclusion(files),
+    doc = {"flavor": flavor, "engines": ["isodoc", "document"], "conclusion": conclusion(files),
            "counts": counts, "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "files": files}
     if mode == "content":
         totals = {k: sum(f.get(k, 0) for f in files)
-                  for k in ("legacy_blocks", "matched", "missing", "extra", "retyped", "reflowed", "out_of_order")}
+                  for k in ("legacy_blocks", "matched", "missing", "extra", "retyped", "out_of_order")}
         doc.update(mode="content", max_missing=max_missing, totals=totals,
                    conclusion=html_content.content_conclusion(files, max_missing))
-    jp = os.path.join(out_dir, f"{flavor}.json" if mode == "markup" else f"{flavor}.content.json")
+    jp = signoff_path(flavor, out_dir, mode)
     with open(jp, "w") as fh:
         json.dump(doc, fh, indent=2)
         fh.write("\n")
@@ -159,66 +151,58 @@ def write_signoff(flavor, files, out_dir, mode="markup", max_missing=0):
 
 
 EPILOG = """\
-Sign-off artifact: <out-dir>/<flavor>.json (default out-dir: parity-signoff,
-meant to be committed on the render-baselines branch next to manifests/).
-  flavor       flavor name (samples repo is mn-samples-<flavor>)
-  engines      ["isodoc", "document"]
-  conclusion   parity | divergent | no-html     (exit 0 only for parity)
-  counts       files per status
-  files[]      {path, status: identical|differs|only-isodoc|only-document,
-                sha256 of normalized HTML | diff_lines + diff excerpt}
-Normalization: comments dropped, whitespace collapsed, attributes/classes
-sorted, timestamps and UUIDs masked.
+Sign-off artifact: <out-dir>/<flavor>.content.json (content mode, the default)
+or <out-dir>/<flavor>.json (markup mode). Any older sign-off file for the same
+flavor and mode is deleted before the run, so a failed run cannot leave a stale
+pass behind.
 
---mode content compares text, not markup (see html_content.py): both sides
-become ordered (block type, heading level, text) lists with class/id/style,
-scripts, head, svg and generated chrome (TOC, back-to-top, header brand;
---skip-class / --skip-id) dropped and math canonicalized. Output is
-<out-dir>/<flavor>.content.json with per-file and total counts:
-  missing      isodoc text absent from document output (fails the gate)
+--mode content (default) compares text, not markup (see html_content.py): both
+sides become ordered (block type, heading level, text) lists with
+class/id/style, scripts, head, svg and generated chrome (TOC, back-to-top,
+header brand; --skip-class / --skip-id) dropped, math canonicalized with its
+element structure and figures counted as "[figure]" blocks. Per-file and total
+counts:
+  missing      isodoc text absent from document output (fails the gate); a
+               legacy file with no document twin counts all its blocks
   extra        document text with no isodoc counterpart
   retyped      same text, different block type/heading level
-  reflowed     text present but split/merged/re-cased across blocks
   out_of_order common blocks in a different order
-conclusion content-parity needs missing <= --max-missing (default 0)."""
+conclusion content-parity needs missing <= --max-missing (default 0) and a
+non-empty legacy side (otherwise no-baseline).
+
+--mode markup: normalized-HTML diff per file. Normalization: comments dropped,
+whitespace collapsed (one inline space kept), attributes/classes sorted, text
+and attributes escaped, timestamps and UUIDs masked. conclusion is
+parity | divergent | no-html | no-baseline (exit 0 only for parity)."""
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], epilog=EPILOG,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("flavor")
-    ap.add_argument("--samples-dir", default=None, help="checkout of mn-samples-<flavor> (render mode)")
-    ap.add_argument("--render-cmd", default=DEFAULT_RENDER_CMD,
-                    help="shell template with {engine} {out} {flavor}; default: %(default)s")
-    ap.add_argument("--isodoc-dir", help="pre-rendered isodoc output (skips rendering)")
-    ap.add_argument("--document-dir", help="pre-rendered document output (skips rendering)")
-    ap.add_argument("--mode", choices=("markup", "content"), default="markup",
-                    help="markup: normalized-HTML diff (default); content: text-block parity")
+    ap.add_argument("--isodoc-dir", required=True, help="pre-rendered isodoc (legacy) output")
+    ap.add_argument("--document-dir", required=True, help="pre-rendered document output")
+    ap.add_argument("--mode", choices=("markup", "content"), default="content",
+                    help="content: text-block parity (default); markup: normalized-HTML diff")
     ap.add_argument("--max-missing", type=int, default=0,
                     help="content mode: missing blocks tolerated (default 0)")
     ap.add_argument("--skip-class", action="append", default=None, metavar="CLASS",
                     help="content mode: drop elements with this class (repeatable; replaces defaults)")
     ap.add_argument("--skip-id", action="append", default=None, metavar="ID",
                     help="content mode: drop elements with this id (repeatable; replaces defaults)")
-    ap.add_argument("--work-dir", default="parity-work")
     ap.add_argument("--out-dir", default="parity-signoff")
     a = ap.parse_args(argv)
-    if a.isodoc_dir and a.document_dir:
-        d = {"isodoc": a.isodoc_dir, "document": a.document_dir}
-    elif a.samples_dir:
-        d = {e: os.path.abspath(os.path.join(a.work_dir, a.flavor, e)) for e in ENGINES}
-        for e in ENGINES:
-            render(a.flavor, e, a.samples_dir, d[e], a.render_cmd)
-    else:
-        ap.error("give --samples-dir (render) or both --isodoc-dir and --document-dir (diff only)")
+    stale = signoff_path(a.flavor, a.out_dir, a.mode)
+    if os.path.exists(stale):
+        os.remove(stale)
     if a.mode == "content":
-        files = diff_dirs_content(d["isodoc"], d["document"],
+        files = diff_dirs_content(a.isodoc_dir, a.document_dir,
                                   a.skip_class if a.skip_class is not None else html_content.DEFAULT_SKIP_CLASSES,
                                   a.skip_id if a.skip_id is not None else html_content.DEFAULT_SKIP_IDS)
         doc, path = write_signoff(a.flavor, files, a.out_dir, "content", a.max_missing)
         print(f"{a.flavor}: {doc['conclusion']} {doc['totals']} -> {path}")
         return 0 if doc["conclusion"] == "content-parity" else 1
-    doc, path = write_signoff(a.flavor, diff_dirs(d["isodoc"], d["document"]), a.out_dir)
+    doc, path = write_signoff(a.flavor, diff_dirs(a.isodoc_dir, a.document_dir), a.out_dir)
     print(f"{a.flavor}: {doc['conclusion']} {doc['counts']} -> {path}")
     return 0 if doc["conclusion"] == "parity" else 1
 
