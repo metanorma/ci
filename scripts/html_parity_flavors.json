@@ -1,0 +1,243 @@
+{
+  "_comment": "Step 13 old-vs-new HTML gate. Every flavor and taste must be listed: run it (samples + gems) or name it in not_run with a reason. not_run is the approved exception list; adding to it needs a reviewer. known = allowlist of accepted results: {missing: N} (lost blocks) or {error: stage}; a new loss fails, a lower count or a fixed flavor fails until the entry is shrunk or removed.",
+  "core_gems": {
+    "metanorma-core": "0.2.15",
+    "metanorma-document": "0.5.29",
+    "metanorma": null
+  },
+  "max_docs": 3,
+  "flavors": {
+    "bipm": {
+      "kind": "flavor",
+      "base": "bipm",
+      "gems": [
+        "metanorma-bipm"
+      ],
+      "samples": "metanorma/mn-samples-bipm"
+    },
+    "cc": {
+      "kind": "flavor",
+      "base": "cc",
+      "gems": [
+        "metanorma-cc"
+      ],
+      "samples": "metanorma/mn-samples-cc"
+    },
+    "csa": {
+      "kind": "flavor",
+      "base": "csa",
+      "gems": [
+        "metanorma-csa"
+      ],
+      "samples": "metanorma/mn-samples-csa"
+    },
+    "gb": {
+      "kind": "flavor",
+      "base": "gb",
+      "gems": [
+        "metanorma-gb"
+      ],
+      "samples": "metanorma/mn-samples-gb"
+    },
+    "iec": {
+      "kind": "flavor",
+      "base": "iec",
+      "gems": [
+        "metanorma-iec"
+      ],
+      "samples": "metanorma/mn-samples-iec"
+    },
+    "ieee": {
+      "kind": "flavor",
+      "base": "ieee",
+      "gems": [
+        "metanorma-ieee"
+      ],
+      "samples": "metanorma/mn-samples-ieee"
+    },
+    "iho": {
+      "kind": "flavor",
+      "base": "iho",
+      "gems": [
+        "metanorma-iho"
+      ],
+      "samples": "metanorma/mn-samples-iho"
+    },
+    "iso": {
+      "kind": "flavor",
+      "base": "iso",
+      "gems": [
+        "metanorma-iso"
+      ],
+      "samples": "metanorma/mn-samples-iso"
+    },
+    "itu": {
+      "kind": "flavor",
+      "base": "itu",
+      "gems": [
+        "metanorma-itu"
+      ],
+      "samples": "metanorma/mn-samples-itu"
+    },
+    "m3aawg": {
+      "kind": "flavor",
+      "base": "m3aawg",
+      "gems": [
+        "metanorma-m3aawg"
+      ],
+      "samples": "metanorma/mn-samples-m3aawg"
+    },
+    "mpfa": {
+      "kind": "flavor",
+      "base": "mpfa",
+      "gems": [
+        "metanorma-mpfa"
+      ],
+      "samples": "metanorma/mn-samples-mpfa"
+    },
+    "ogc": {
+      "kind": "flavor",
+      "base": "ogc",
+      "gems": [
+        "metanorma-ogc"
+      ],
+      "samples": "metanorma/mn-samples-ogc"
+    },
+    "ribose": {
+      "kind": "flavor",
+      "base": "ribose",
+      "gems": [
+        "metanorma-ribose"
+      ],
+      "samples": "metanorma/mn-samples-ribose"
+    },
+    "un": {
+      "kind": "flavor",
+      "base": "un",
+      "gems": [
+        "metanorma-un"
+      ],
+      "samples": "metanorma/mn-samples-un"
+    },
+    "bsi": {
+      "kind": "flavor",
+      "not_run": "private sample repository (never checked out in public CI)"
+    },
+    "jis": {
+      "kind": "flavor",
+      "not_run": "private sample repository (never checked out in public CI)"
+    },
+    "nist": {
+      "kind": "flavor",
+      "not_run": "private sample repository (never checked out in public CI)"
+    },
+    "generic": {
+      "kind": "flavor",
+      "not_run": "no mn-samples repository exists (only invented fixtures)"
+    },
+    "ietf": {
+      "kind": "flavor",
+      "not_run": "no legacy isodoc HTML exists for IETF, so there is nothing to compare against"
+    },
+    "plateau": {
+      "kind": "flavor",
+      "not_run": "real sample cannot be built in CI: includes and templates sit above the document folder and the sample is 336 MB"
+    },
+    "cie": {
+      "kind": "taste",
+      "base": "iso",
+      "gems": [
+        "metanorma-iso"
+      ],
+      "samples": "metanorma/mn-samples-cie"
+    },
+    "elf": {
+      "kind": "taste",
+      "base": "iso",
+      "gems": [
+        "metanorma-iso"
+      ],
+      "samples": "metanorma/mn-samples-elf"
+    },
+    "enosema": {
+      "kind": "taste",
+      "base": "iso",
+      "gems": [
+        "metanorma-iso"
+      ],
+      "samples": "metanorma/mn-samples-enosema"
+    },
+    "iala": {
+      "kind": "taste",
+      "base": "iho",
+      "gems": [
+        "metanorma-iho"
+      ],
+      "samples": "metanorma/mn-samples-iala"
+    },
+    "jcgm": {
+      "kind": "taste",
+      "base": "iso",
+      "gems": [
+        "metanorma-iso"
+      ],
+      "samples": "metanorma/mn-samples-jcgm"
+    },
+    "mbxif": {
+      "kind": "taste",
+      "base": "ribose",
+      "gems": [
+        "metanorma-ribose"
+      ],
+      "samples": "metanorma/mn-samples-mbxif"
+    },
+    "oiml": {
+      "kind": "taste",
+      "base": "iso",
+      "gems": [
+        "metanorma-iso"
+      ],
+      "samples": "metanorma/mn-samples-oiml"
+    },
+    "pdfa": {
+      "kind": "taste",
+      "base": "ribose",
+      "gems": [
+        "metanorma-ribose"
+      ],
+      "samples": "metanorma/mn-samples-pdfa"
+    },
+    "swf": {
+      "kind": "taste",
+      "base": "ribose",
+      "gems": [
+        "metanorma-ribose"
+      ],
+      "samples": "metanorma/mn-samples-swf"
+    },
+    "wmo": {
+      "kind": "taste",
+      "base": "iho",
+      "gems": [
+        "metanorma-iho"
+      ],
+      "samples": "metanorma/mn-samples-wmo"
+    },
+    "dsa": {
+      "kind": "taste",
+      "not_run": "private sample repository (never checked out in public CI)"
+    },
+    "evs": {
+      "kind": "taste",
+      "not_run": "private sample repository (never checked out in public CI)"
+    },
+    "icc": {
+      "kind": "taste",
+      "not_run": "private sample repository (never checked out in public CI)"
+    },
+    "oiml-cs": {
+      "kind": "taste",
+      "not_run": "no separate sample repository (same taste base as oiml); not run in the phase two measurement"
+    }
+  }
+}
