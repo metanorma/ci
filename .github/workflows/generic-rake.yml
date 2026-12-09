@@ -132,6 +132,20 @@ jobs:
           rubygems: ${{ matrix.ruby.rubygems }}
           bundler: ${{ matrix.ruby.bundler }}
 
+      # Lockless repositories resolve live: ruby/setup-ruby's bundler
+      # cache restores the LAST generated Gemfile.lock, and a lock
+      # generated before a dependency release pins the run to the old
+      # resolution — the same Gemfile hashes to a cache seeded before
+      # the release, so one OS leg runs old gems while its siblings
+      # run new ones (metanorma/ci#584). A repository that commits its
+      # Gemfile.lock keeps it; a repository that does not drops the
+      # restored lock and re-resolves — downloads stay cached.
+      - name: Fresh resolve in lockless repositories
+        run: |
+          [ -f Gemfile.lock ] && exit 0
+          rm -f Gemfile.lock
+          bundle install
+
       - if: ${{ inputs.after-setup-ruby != '' }}
         run: ${{ inputs.after-setup-ruby }}
 
