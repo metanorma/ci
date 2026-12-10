@@ -48,7 +48,7 @@
       ],
       "samples": "metanorma/mn-samples-gb",
       "known": {
-        "missing": 299
+        "missing": 272
       }
     },
     "iec": {
@@ -59,7 +59,7 @@
       ],
       "samples": "metanorma/mn-samples-iec",
       "known": {
-        "missing": 135
+        "missing": 118
       }
     },
     "ieee": {
@@ -70,7 +70,7 @@
       ],
       "samples": "metanorma/mn-samples-ieee",
       "known": {
-        "missing": 76
+        "error": "render"
       }
     },
     "iho": {
@@ -92,7 +92,7 @@
       ],
       "samples": "metanorma/mn-samples-iso",
       "known": {
-        "missing": 20
+        "missing": 22
       }
     },
     "itu": {
@@ -204,7 +204,7 @@
       ],
       "samples": "metanorma/mn-samples-elf",
       "known": {
-        "missing": 87
+        "missing": 89
       }
     },
     "enosema": {
@@ -237,7 +237,7 @@
       ],
       "samples": "metanorma/mn-samples-jcgm",
       "known": {
-        "missing": 1470
+        "missing": 1407
       }
     },
     "mbxif": {
