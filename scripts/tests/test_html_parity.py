@@ -1,4 +1,5 @@
 import json, os, tempfile, unittest, sys
+from unittest.mock import patch
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import html_parity as hp
 import html_content as hc
@@ -111,6 +112,47 @@ class ContentParityTest(unittest.TestCase):
                                       "--out-dir", out]), 1)
             self.assertEqual(json.load(open(f"{out}/f.content.json"))["conclusion"], "no-html")
 
+    def test_empty_markup_files_do_not_prove_parity(self):
+        with tempfile.TemporaryDirectory() as out:
+            for baseline in ("", " \n<!-- no output -->"):
+                for document in (baseline, "<p>Only new</p>", None):
+                    with self.subTest(baseline=baseline, document=document):
+                        self.assertEqual(self.run_cli(baseline, document, out, "--mode", "markup"), 1)
+                        with open(f"{out}/f.json") as report:
+                            self.assertEqual(json.load(report)["conclusion"], "no-baseline")
+
+    def test_math_text_cannot_impersonate_structure(self):
+        a = hc.extract_blocks("<math><mi>x</mi></math>")
+        b = hc.extract_blocks("<math>&lt;mi&gt;x&lt;/mi&gt;</math>")
+        self.assertEqual(hc.compare_blocks(a, b)["missing"], 1)
+
+    def test_read_failure_removes_stale_signoff_in_both_modes(self):
+        with tempfile.TemporaryDirectory() as out:
+            for mode in ("content", "markup"):
+                with self.subTest(mode=mode):
+                    path = hp.signoff_path("f", out, mode)
+                    with open(path, "w") as report:
+                        json.dump({"conclusion": "parity"}, report)
+                    with patch.object(hp, "_read", side_effect=OSError("read failed")):
+                        with self.assertRaises(OSError):
+                            self.run_cli("<p>Text</p>", "<p>Text</p>", out, "--mode", mode)
+                    self.assertFalse(os.path.exists(path))
+
+    def test_split_merged_and_recased_text_is_missing(self):
+        for legacy, document in (("<p>one two</p>", "<p>one</p><p>two</p>"),
+                                 ("<p>one</p><p>two</p>", "<p>one two</p>"),
+                                 ("<p>One</p>", "<p>ONE</p>")):
+            with self.subTest(legacy=legacy, document=document):
+                self.assertGreater(hc.compare_blocks(hc.extract_blocks(legacy),
+                                                     hc.extract_blocks(document))["missing"], 0)
+
+    def test_math_annotations_drop_the_entire_subtree(self):
+        a = hc.extract_blocks("<p><math><semantics><mi>x</mi></semantics></math> tail</p>")
+        b = hc.extract_blocks('<p><math><semantics><mrow><mi>x</mi></mrow>'
+                              '<annotation-xml><math><mi>ignored</mi></math></annotation-xml>'
+                              '</semantics></math> tail</p>')
+        self.assertEqual(a, b)
+
     def test_totals_count_a_legacy_only_file_as_missing(self):
         with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as out:
             os.makedirs(f"{d}/a"); os.makedirs(f"{d}/b")
@@ -139,6 +181,12 @@ class ContentParityTest(unittest.TestCase):
 
     def test_bare_hidden_attribute_is_skipped(self):
         self.assertEqual([b[2] for b in hc.extract_blocks("<p hidden>Secret</p><p>Shown</p>")], ["Shown"])
+
+    def test_hidden_line_break_does_not_add_content(self):
+        self.assertEqual(hc.extract_blocks("<p>a<br hidden>b</p>"),
+                         hc.extract_blocks("<p>ab</p>"))
+        self.assertEqual(hc.extract_blocks("<p>a<br>b</p>"),
+                         hc.extract_blocks("<p>a b</p>"))
 
     def test_underscore_only_paragraph_is_a_rule_not_content(self):
         texts = [b[2] for b in hc.extract_blocks("<p>Org</p><p>____________</p><p>snake_case__name</p>")]
