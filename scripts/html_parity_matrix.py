@@ -4,6 +4,7 @@
 Subcommands (config: html_parity_flavors.json next to this file):
   matrix                      print the GitHub Actions matrix of runnable flavors
   gemfile FLAVOR              print the Gemfile for one flavor
+  lock FLAVOR                 print the path of the flavor's pinned Gemfile.lock
   record FLAVOR ...           write result/<flavor>.json from the step outcomes
   report RESULTS_DIR          check every flavor, write a Markdown summary to
                               stdout, exit 1 on any failure
@@ -12,6 +13,11 @@ import argparse, json, os, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.join(HERE, "html_parity_flavors.json")
+LOCKS = os.path.join(HERE, "html_parity_locks")
+
+
+def lock_path(flavor, locks=LOCKS):
+    return os.path.join(locks, f"{flavor}.Gemfile.lock")
 
 
 def load(path=CONFIG):
@@ -20,7 +26,8 @@ def load(path=CONFIG):
 
 
 def matrix(cfg):
-    return {"include": [{"flavor": n, "base": f["base"], "samples": f["samples"]}
+    return {"include": [{"flavor": n, "base": f["base"], "samples": f["samples"],
+                         "samples_ref": f["samples_ref"]}
                         for n, f in cfg["flavors"].items() if "not_run" not in f]}
 
 
@@ -64,10 +71,12 @@ def record(flavor, samples, install, render, work, out):
     return res
 
 
-def verdict(entry, res):
+def verdict(entry, res, locked=True):
     """(status, text) for one flavor. status: PASS KNOWN NOT-RUN FAIL."""
     if "not_run" in entry:
         return "NOT-RUN", entry["not_run"]
+    if not locked:
+        return "FAIL", "no pinned Gemfile.lock: counts are not reproducible; commit the lock this run uploaded"
     if res is None:
         return "FAIL", "no result: the job did not run or did not report"
     known = entry.get("known")
@@ -92,14 +101,14 @@ def verdict(entry, res):
     return ("PASS", "no lost blocks") if m == 0 else ("FAIL", f"{m} lost blocks")
 
 
-def report(cfg, results_dir):
+def report(cfg, results_dir, locks=LOCKS):
     rows, ok = [], True
     seen = set()
     for name, entry in cfg["flavors"].items():
         p = os.path.join(results_dir, f"{name}.result.json")
         res = json.load(open(p)) if os.path.exists(p) else None
         seen.add(name)
-        status, text = verdict(entry, res)
+        status, text = verdict(entry, res, locked=os.path.exists(lock_path(name, locks)))
         ok &= status != "FAIL"
         docs = res.get("documents", "") if res else ""
         miss = res.get("missing", "") if res and res["state"] == "compared" else ""
@@ -127,6 +136,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("matrix")
     sub.add_parser("gemfile").add_argument("flavor")
+    sub.add_parser("lock").add_argument("flavor")
     r = sub.add_parser("record")
     r.add_argument("flavor")
     r.add_argument("--samples", required=True)
@@ -142,6 +152,8 @@ def main(argv=None):
         print(json.dumps(matrix(cfg)))
     elif a.cmd == "gemfile":
         sys.stdout.write(gemfile(cfg, a.flavor))
+    elif a.cmd == "lock":
+        print(lock_path(a.flavor))
     elif a.cmd == "record":
         record(a.flavor, a.samples, a.install, a.render, a.work, a.out)
     else:

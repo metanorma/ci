@@ -1,5 +1,5 @@
 {
-  "_comment": "Step 13 old-vs-new HTML gate. Every flavor and taste must be listed: run it (samples + gems) or name it in not_run with a reason. not_run is the approved exception list; adding to it needs a reviewer. known = allowlist of accepted results: {missing: N} (lost blocks) or {error: stage}; a new loss fails, a lower count or a fixed flavor fails until the entry is shrunk or removed.",
+  "_comment": "Step 13 old-vs-new HTML gate. Every flavor and taste must be listed: run it (samples + gems) or name it in not_run with a reason. not_run is the approved exception list; adding to it needs a reviewer. known = allowlist of accepted results: {missing: N} (lost blocks) or {error: stage}; a new loss fails, a lower count or a fixed flavor fails until the entry is shrunk or removed. samples_ref pins each sample repository to a commit, and html_parity_locks/<flavor>.Gemfile.lock pins every gem, so a count changes only when this file or a lock changes; refresh both together and rebaseline once.",
   "core_gems": {
     "metanorma-core": "0.2.15",
     "metanorma-document": "0.5.29",
@@ -14,6 +14,7 @@
         "metanorma-bipm"
       ],
       "samples": "metanorma/mn-samples-bipm",
+      "samples_ref": "81139956b28ba45efe9c22fdeac1ac58956cccdd",
       "known": {
         "error": "render"
       }
@@ -25,6 +26,7 @@
         "metanorma-cc"
       ],
       "samples": "metanorma/mn-samples-cc",
+      "samples_ref": "3a48d78187a6e6a02e9e668f6eb834c54545a723",
       "known": {
         "missing": 286
       }
@@ -36,6 +38,7 @@
         "metanorma-csa"
       ],
       "samples": "metanorma/mn-samples-csa",
+      "samples_ref": "c4f64cad44af13a83d97a6a7e0fe863962f66734",
       "known": {
         "error": "install"
       }
@@ -47,6 +50,7 @@
         "metanorma-gb"
       ],
       "samples": "metanorma/mn-samples-gb",
+      "samples_ref": "fb96e5001d36556c02cf738aa7bd6281bbdf850c",
       "known": {
         "missing": 299
       }
@@ -58,6 +62,7 @@
         "metanorma-iec"
       ],
       "samples": "metanorma/mn-samples-iec",
+      "samples_ref": "0b2d4838af35403efb18fc4efc1139bb8069649f",
       "known": {
         "missing": 135
       }
@@ -69,6 +74,7 @@
         "metanorma-ieee"
       ],
       "samples": "metanorma/mn-samples-ieee",
+      "samples_ref": "2a10a05c46ade47dd9be02e8cb83665d38d4eaa7",
       "known": {
         "missing": 76
       }
@@ -80,6 +86,7 @@
         "metanorma-iho"
       ],
       "samples": "metanorma/mn-samples-iho",
+      "samples_ref": "c899a61c2ec6326b2690556d99dda6e027fbf73c",
       "known": {
         "error": "render"
       }
@@ -91,6 +98,7 @@
         "metanorma-iso"
       ],
       "samples": "metanorma/mn-samples-iso",
+      "samples_ref": "a01f7a7d648950cc384780ec64719dc88b31578f",
       "known": {
         "missing": 20
       }
@@ -102,6 +110,7 @@
         "metanorma-itu"
       ],
       "samples": "metanorma/mn-samples-itu",
+      "samples_ref": "16338bdbb1ae828fa1ee84b21fc946029b7204b6",
       "known": {
         "missing": 321
       }
@@ -113,6 +122,7 @@
         "metanorma-m3aawg"
       ],
       "samples": "metanorma/mn-samples-m3aawg",
+      "samples_ref": "d8204e495ac2b3b08cfcc65191b4b9f2b4c66bab",
       "known": {
         "error": "render"
       }
@@ -124,6 +134,7 @@
         "metanorma-mpfa"
       ],
       "samples": "metanorma/mn-samples-mpfa",
+      "samples_ref": "3cb7c80ecbb22ba3f73a324860cfb1a929c16d9b",
       "known": {
         "error": "install"
       }
@@ -135,6 +146,7 @@
         "metanorma-ogc"
       ],
       "samples": "metanorma/mn-samples-ogc",
+      "samples_ref": "82b07ed1d0263916df32115b6aedfac351206cca",
       "known": {
         "missing": 122
       }
@@ -146,6 +158,7 @@
         "metanorma-ribose"
       ],
       "samples": "metanorma/mn-samples-ribose",
+      "samples_ref": "7039759b5c2650f8d5e76fd597cf8d41f60037f8",
       "known": {
         "error": "render"
       }
@@ -157,6 +170,7 @@
         "metanorma-un"
       ],
       "samples": "metanorma/mn-samples-un",
+      "samples_ref": "77365aac3fbd0fec36319c6ae2436a38964e5dd9",
       "known": {
         "error": "render"
       }
@@ -192,6 +206,7 @@
         "metanorma-iso"
       ],
       "samples": "metanorma/mn-samples-cie",
+      "samples_ref": "15fb26215890cd570268c811ca961c792accf8c2",
       "known": {
         "missing": 45
       }
@@ -203,6 +218,7 @@
         "metanorma-iso"
       ],
       "samples": "metanorma/mn-samples-elf",
+      "samples_ref": "80c62ab4bfaef3d492d0ca03f9ec4cd881268539",
       "known": {
         "missing": 87
       }
@@ -214,6 +230,7 @@
         "metanorma-iso"
       ],
       "samples": "metanorma/mn-samples-enosema",
+      "samples_ref": "347a9f62f98cde5f2b9bef4804b7a1841be35cd1",
       "known": {
         "missing": 19
       }
@@ -225,6 +242,7 @@
         "metanorma-iho"
       ],
       "samples": "metanorma/mn-samples-iala",
+      "samples_ref": "18a411ffd497c2cb8055eb60c1ccf1d11c471e2e",
       "known": {
         "error": "render"
       }
@@ -236,6 +254,7 @@
         "metanorma-iso"
       ],
       "samples": "metanorma/mn-samples-jcgm",
+      "samples_ref": "bc2ebede0eb48b06197f66da823741f9dbc1a2cb",
       "known": {
         "missing": 1470
       }
@@ -247,6 +266,7 @@
         "metanorma-ribose"
       ],
       "samples": "metanorma/mn-samples-mbxif",
+      "samples_ref": "214b3dc41d248e487da007caf419d4029b4efc3f",
       "known": {
         "error": "render"
       }
@@ -258,6 +278,7 @@
         "metanorma-iso"
       ],
       "samples": "metanorma/mn-samples-oiml",
+      "samples_ref": "e71d5c85ffad91c526826510fd973abe5c8d7b77",
       "known": {
         "error": "render"
       }
@@ -269,6 +290,7 @@
         "metanorma-ribose"
       ],
       "samples": "metanorma/mn-samples-pdfa",
+      "samples_ref": "2f49e0908e1104f2cb63b2e206f54b32ff6b5ecd",
       "known": {
         "error": "render"
       }
@@ -280,6 +302,7 @@
         "metanorma-ribose"
       ],
       "samples": "metanorma/mn-samples-swf",
+      "samples_ref": "56644b3927047296158c0e74fa99f7e9034c3665",
       "known": {
         "error": "samples"
       }
@@ -291,6 +314,7 @@
         "metanorma-iho"
       ],
       "samples": "metanorma/mn-samples-wmo",
+      "samples_ref": "b09a65cdda38b1a6fdbffbf2f9f4e1a7be53cecd",
       "known": {
         "error": "render"
       }

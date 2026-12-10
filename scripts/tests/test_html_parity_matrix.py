@@ -13,6 +13,7 @@ class MatrixTest(unittest.TestCase):
             else:
                 self.assertTrue(f["samples"].startswith("metanorma/mn-samples-"), name)
                 self.assertNotIn("private", f["samples"], name)
+                self.assertRegex(f["samples_ref"], r"^[0-9a-f]{40}$", name)
 
     def test_private_flavors_are_not_run(self):
         for name in ("bsi", "jis", "nist", "dsa", "evs", "icc"):
@@ -46,11 +47,15 @@ class MatrixTest(unittest.TestCase):
 
     def test_report_fails_on_missing_result_and_passes_when_all_accounted_for(self):
         cfg = {"flavors": {"a": {"kind": "flavor", "samples": "x"}, "p": {"kind": "flavor", "not_run": "private"}}}
-        with tempfile.TemporaryDirectory() as d:
-            self.assertFalse(pm.report(cfg, d)[1])
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as locks:
+            self.assertFalse(pm.report(cfg, d, locks)[1])
             json.dump({"flavor": "a", "state": "compared", "documents": 1, "conclusion": "content-parity", "missing": 0},
                       open(f"{d}/a.result.json", "w"))
-            text, ok = pm.report(cfg, d)
+            text, ok = pm.report(cfg, d, locks)
+            self.assertFalse(ok)                                   # no pinned lock yet
+            self.assertIn("no pinned Gemfile.lock", text)
+            open(pm.lock_path("a", locks), "w").close()
+            text, ok = pm.report(cfg, d, locks)
             self.assertTrue(ok)
             self.assertIn("| p | flavor | NOT-RUN |", text)
 

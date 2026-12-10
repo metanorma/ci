@@ -13,6 +13,7 @@ on:
       - scripts/html_parity_matrix.py
       - scripts/html_parity_render.rb
       - scripts/html_parity_flavors.json
+      - scripts/html_parity_locks/**
   workflow_dispatch:
 
 permissions:
@@ -62,6 +63,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: ${{ matrix.samples }}
+          ref: ${{ matrix.samples_ref }}
           path: samples
           persist-credentials: false
       - uses: ruby/setup-ruby@v1
@@ -75,7 +77,19 @@ jobs:
           export BUNDLE_GEMFILE="$RUNNER_TEMP/html-parity.Gemfile"
           echo "BUNDLE_GEMFILE=$BUNDLE_GEMFILE" >> "$GITHUB_ENV"
           python3 scripts/html_parity_matrix.py gemfile "$FLAVOR" > "$BUNDLE_GEMFILE"
+          # Every gem comes from the committed lock, so counts are reproducible.
+          # Without one, resolve fresh and upload the lock to commit; the
+          # summary fails until it is committed.
+          lock="$(python3 scripts/html_parity_matrix.py lock "$FLAVOR")"
+          if [ -f "$lock" ]; then
+            cp "$lock" "$BUNDLE_GEMFILE.lock"
+            export BUNDLE_FROZEN=true
+          else
+            bundle lock --add-platform x86_64-linux ruby
+          fi
           bundle install --jobs 4
+          mkdir -p parity-signoff
+          cp "$BUNDLE_GEMFILE.lock" "parity-signoff/$FLAVOR.Gemfile.lock"
       - name: Render sample documents with both engines
         id: render
         if: steps.install.outcome == 'success'
