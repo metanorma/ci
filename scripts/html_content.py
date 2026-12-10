@@ -51,6 +51,26 @@ FIGURE_TAGS = {"svg", "object"}
 # (IEC cover filler under the organisation name); the document engine draws
 # it with <hr class="cover-separator">, so it carries no content (ci#566).
 RULE_ONLY = re.compile(r"_{3,}$")
+# Legacy losses the gate accepts, each as its own class with its reason. They
+# are reported under "accepted", never counted as missing.
+#   empty field label: a short "Label:" paragraph with nothing after the colon.
+#   The legacy cover printed the label of an empty field (IEC "Secretariat:");
+#   the new renderer omits labels of empty fields by design.
+ACCEPTED_LOSSES = (
+    ("empty field label", re.compile(r"[^\W\d_][\w'’-]*(?: [\w'’-]+){0,3}:$"),
+     "the legacy cover printed the label of an empty field; "
+     "the new renderer omits labels of empty fields"),
+)
+
+
+def accepted_loss(block_type, text):
+    """(class, reason) when a lost legacy text block is an accepted loss."""
+    if block_type != "text":
+        return None
+    for name, pattern, reason in ACCEPTED_LOSSES:
+        if pattern.match(text):
+            return name, reason
+    return None
 
 
 def clean(text):
@@ -184,12 +204,14 @@ def compare_blocks(legacy, new, max_report=20):
     by_text_b = defaultdict(list)
     for (t, l, x), n in left_b.items():
         by_text_b[x].extend([(t, l)] * n)
-    missing, retyped = [], []
+    missing, retyped, accepted = [], [], []
     for (t, l, x), n in sorted(left_a.items(), key=lambda kv: legacy.index(kv[0])):
         for _ in range(n):
             if by_text_b.get(x):
                 retyped.append({"text": x, "legacy": f"{t}{l or ''}",
                                 "document": "{}{}".format(*[by_text_b[x].pop(0)][0])})
+            elif (hit := accepted_loss(t, x)):
+                accepted.append({"text": x, "class": hit[0], "reason": hit[1]})
             else:
                 missing.append({"type": t, "level": l, "text": x})
     extra = [{"type": t, "level": l, "text": x}
@@ -201,10 +223,11 @@ def compare_blocks(legacy, new, max_report=20):
     kept = sum(m.size for m in SequenceMatcher(None, sa, sb, autojunk=False).get_matching_blocks())
     return {"legacy_blocks": len(legacy), "document_blocks": len(new),
             "matched": sum(common.values()), "missing": len(missing),
-            "extra": len(extra), "retyped": len(retyped),
+            "extra": len(extra), "retyped": len(retyped), "accepted": len(accepted),
             "out_of_order": len(sa) - kept,
             "missing_blocks": missing[:max_report], "extra_blocks": extra[:max_report],
-            "retyped_blocks": retyped[:max_report]}
+            "retyped_blocks": retyped[:max_report],
+            "accepted_blocks": accepted[:max_report]}
 
 
 def content_conclusion(files, max_missing=0):

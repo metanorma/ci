@@ -188,6 +188,13 @@ class ContentParityTest(unittest.TestCase):
         self.assertEqual(hc.extract_blocks("<p>a<br>b</p>"),
                          hc.extract_blocks("<p>a b</p>"))
 
+    def test_empty_field_label_is_an_accepted_loss_not_missing(self):
+        f = hc.compare_blocks([("text", None, "Secretariat:"), ("text", None, "Note: keep this"),
+                               ("heading", 2, "Scope:")], [])
+        self.assertEqual(f["accepted"], 1)
+        self.assertEqual(f["accepted_blocks"][0]["class"], "empty field label")
+        self.assertEqual([b["text"] for b in f["missing_blocks"]], ["Note: keep this", "Scope:"])
+
     def test_underscore_only_paragraph_is_a_rule_not_content(self):
         texts = [b[2] for b in hc.extract_blocks("<p>Org</p><p>____________</p><p>snake_case__name</p>")]
         self.assertEqual(texts, ["Org", "snake_case__name"])

@@ -143,7 +143,8 @@ def write_signoff(flavor, files, out_dir, mode="markup", max_missing=0):
            "files": files}
     if mode == "content":
         totals = {k: sum(f.get(k, 0) for f in files)
-                  for k in ("legacy_blocks", "matched", "missing", "extra", "retyped", "out_of_order")}
+                  for k in ("legacy_blocks", "matched", "missing", "accepted", "extra", "retyped",
+                            "out_of_order")}
         doc.update(mode="content", max_missing=max_missing, totals=totals,
                    conclusion=html_content.content_conclusion(files, max_missing))
     jp = signoff_path(flavor, out_dir, mode)
@@ -167,6 +168,8 @@ element structure and figures counted as "[figure]" blocks. Per-file and total
 counts:
   missing      isodoc text absent from document output (fails the gate); a
                legacy file with no document twin counts all its blocks
+  accepted     isodoc text the gate accepts as lost, by class and reason
+               (html_content.ACCEPTED_LOSSES: "empty field label"); not missing
   extra        document text with no isodoc counterpart
   retyped      same text, different block type/heading level
   out_of_order common blocks in a different order
