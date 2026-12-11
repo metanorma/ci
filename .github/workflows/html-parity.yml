@@ -1,0 +1,140 @@
+name: html-parity
+
+# Old (isodoc) against new (document) HTML for every flavor and taste (ci#507,
+# Step 13). Flavors and their allowlist live in scripts/html_parity_flavors.json.
+# Non-blocking for merges: do not make "HTML parity summary" a required check yet.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/html-parity.yml
+      - scripts/html_parity.py
+      - scripts/html_content.py
+      - scripts/html_parity_matrix.py
+      - scripts/html_parity_render.rb
+      - scripts/html_parity_flavors.json
+      - scripts/html_parity_locks/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan and harness self-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: matrix
+        run: echo "matrix=$(python3 scripts/html_parity_matrix.py matrix)" >> "$GITHUB_OUTPUT"
+      - name: Verify the harness passes matching text and reports lost text
+        run: |
+          fixtures="scripts/tests/fixtures/content"
+          reports="$(mktemp -d)"
+          for scenario in ok lost; do
+            status=0
+            python3 scripts/html_parity.py selftest --max-missing 0 \
+              --isodoc-dir "$fixtures/$scenario/a" --document-dir "$fixtures/$scenario/b" \
+              --out-dir "$reports/$scenario" || status=$?
+            case "$scenario:$status" in
+              ok:0|lost:1) test -s "$reports/$scenario/selftest.content.json" ;;
+              *) echo "Unexpected parity exit status $status for $scenario"; exit 1 ;;
+            esac
+          done
+
+  parity:
+    name: ${{ matrix.flavor }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      FLAVOR: ${{ matrix.flavor }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check out the public samples
+        id: samples
+        continue-on-error: true
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ matrix.samples }}
+          ref: ${{ matrix.samples_ref }}
+          path: samples
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - name: Install the flavor gems
+        id: install
+        if: steps.samples.outcome == 'success'
+        continue-on-error: true
+        run: |
+          export BUNDLE_GEMFILE="$RUNNER_TEMP/html-parity.Gemfile"
+          echo "BUNDLE_GEMFILE=$BUNDLE_GEMFILE" >> "$GITHUB_ENV"
+          python3 scripts/html_parity_matrix.py gemfile "$FLAVOR" > "$BUNDLE_GEMFILE"
+          # Every gem comes from the committed lock, so counts are reproducible.
+          # Without one, resolve fresh and upload the lock to commit; the
+          # summary fails until it is committed.
+          lock="$(python3 scripts/html_parity_matrix.py lock "$FLAVOR")"
+          if [ -f "$lock" ]; then
+            cp "$lock" "$BUNDLE_GEMFILE.lock"
+            export BUNDLE_FROZEN=true
+          else
+            bundle lock --add-platform x86_64-linux ruby
+          fi
+          bundle install --jobs 4
+          mkdir -p parity-signoff
+          cp "$BUNDLE_GEMFILE.lock" "parity-signoff/$FLAVOR.Gemfile.lock"
+      - name: Render sample documents with both engines
+        id: render
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
+        run: |
+          bundle exec ruby "$GITHUB_WORKSPACE/scripts/html_parity_render.rb" \
+            "${{ matrix.base }}" samples parity-work 3
+      - name: Compare HTML text
+        id: compare
+        if: steps.render.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python3 scripts/html_parity.py "$FLAVOR" --max-missing 0 \
+            --isodoc-dir parity-work/isodoc --document-dir parity-work/document \
+            --out-dir parity-signoff
+      - name: Record the result
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p parity-work
+          python3 scripts/html_parity_matrix.py record "$FLAVOR" \
+            --samples "${{ steps.samples.outcome }}" --install "${{ steps.install.outcome }}" --render "${{ steps.render.outcome }}" \
+            --work parity-work --out parity-signoff
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: html-parity-${{ matrix.flavor }}
+          path: parity-signoff/
+          if-no-files-found: error
+
+  summary:
+    name: HTML parity summary
+    needs: [plan, parity]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: html-parity-*
+          path: results
+          merge-multiple: true
+      - name: Per-flavor result
+        run: |
+          status=0
+          python3 scripts/html_parity_matrix.py report results > summary.md || status=$?
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat summary.md
+          exit "$status"
