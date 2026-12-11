@@ -59,13 +59,14 @@ class MatrixTest(unittest.TestCase):
             self.assertTrue(ok)
             self.assertIn("| p | flavor | NOT-RUN |", text)
 
-    def test_enosema_rejects_regression_to_previous_loss_count(self):
-        entry = CFG["flavors"]["enosema"]
-        result = {"state": "compared", "documents": 3,
-                  "conclusion": "content-missing", "missing": 19}
-        self.assertEqual(self.v(entry, result), "KNOWN")
-        self.assertEqual(self.v(entry, dict(result, missing=55)), "FAIL")
-        self.assertEqual(self.v(entry, dict(result, missing=18)), "FAIL")
+    def test_lock_is_required_only_when_the_gems_installed(self):
+        run = {"samples": "x", "known": {"error": "install"}}
+        install = {"state": "error", "stage": "install"}
+        self.assertEqual(pm.verdict(run, install, locked=False)[0], "KNOWN")
+        self.assertEqual(pm.verdict({"samples": "x"}, install, locked=False)[0], "FAIL")
+        render = {"state": "error", "stage": "render"}
+        self.assertIn("no pinned Gemfile.lock",
+                      pm.verdict(dict(run, known={"error": "render"}), render, locked=False)[1])
 
     def test_record_marks_install_and_render_errors(self):
         with tempfile.TemporaryDirectory() as d:

@@ -75,7 +75,9 @@ def verdict(entry, res, locked=True):
     """(status, text) for one flavor. status: PASS KNOWN NOT-RUN FAIL."""
     if "not_run" in entry:
         return "NOT-RUN", entry["not_run"]
-    if not locked:
+    # a flavor whose samples or gems cannot be fetched produces no lock
+    unlockable = bool(res) and res.get("stage") in ("samples", "install")
+    if not locked and not unlockable:
         return "FAIL", "no pinned Gemfile.lock: counts are not reproducible; commit the lock this run uploaded"
     if res is None:
         return "FAIL", "no result: the job did not run or did not report"

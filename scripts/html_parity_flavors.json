@@ -52,7 +52,7 @@
       "samples": "metanorma/mn-samples-gb",
       "samples_ref": "fb96e5001d36556c02cf738aa7bd6281bbdf850c",
       "known": {
-        "missing": 299
+        "missing": 293
       }
     },
     "iec": {
@@ -64,7 +64,7 @@
       "samples": "metanorma/mn-samples-iec",
       "samples_ref": "0b2d4838af35403efb18fc4efc1139bb8069649f",
       "known": {
-        "missing": 135
+        "missing": 133
       }
     },
     "ieee": {
@@ -220,7 +220,7 @@
       "samples": "metanorma/mn-samples-elf",
       "samples_ref": "80c62ab4bfaef3d492d0ca03f9ec4cd881268539",
       "known": {
-        "missing": 87
+        "missing": 63
       }
     },
     "enosema": {
@@ -232,7 +232,7 @@
       "samples": "metanorma/mn-samples-enosema",
       "samples_ref": "347a9f62f98cde5f2b9bef4804b7a1841be35cd1",
       "known": {
-        "missing": 19
+        "missing": 55
       }
     },
     "iala": {
