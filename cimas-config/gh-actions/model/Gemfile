@@ -8,3 +8,4 @@ gem "logger"
 # Ruby 4.0 moved rexml out of the bundled gems set; the verify gate parses SVG with it
 gem "rexml"
 gem "lutaml-xsd"
+gem "rhoella", "~> 0.3.9"
