@@ -9,7 +9,7 @@ module reduces each HTML file to an ordered list of text blocks
     (type, level, text)     type: heading | li | cell | text
 
 and reports which legacy (isodoc) blocks are missing from the document engine
-output, which are extra, which only changed block type (retyped), which are
+output, which are extra, which only changed block type (retyped),
 and whether the common blocks keep their order. Only "missing" fails the
 gate; text that was split, merged or re-cased is missing, not matched.
 

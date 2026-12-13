@@ -37,6 +37,10 @@ class ParityTest(unittest.TestCase):
 
 
 class ContentParityTest(unittest.TestCase):
+    def test_module_docstring_lists_retyped_blocks_and_order(self):
+        self.assertIn("which only changed block type (retyped), and whether",
+                      " ".join(hc.__doc__.split()))
+
     def blocks(self, rel):
         with open(os.path.join(FX, "content", rel)) as fh:
             return hc.extract_blocks(fh.read())
