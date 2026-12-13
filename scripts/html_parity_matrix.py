@@ -27,7 +27,7 @@ def load(path=CONFIG):
 
 def matrix(cfg):
     return {"include": [{"flavor": n, "base": f["base"], "samples": f["samples"],
-                         "samples_ref": f["samples_ref"]}
+                         "samples_ref": f["samples_ref"], "max_docs": cfg["max_docs"]}
                         for n, f in cfg["flavors"].items() if "not_run" not in f]}
 
 

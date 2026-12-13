@@ -21,6 +21,10 @@ class MatrixTest(unittest.TestCase):
         self.assertEqual(sorted(i["flavor"] for i in pm.matrix(CFG)["include"]),
                          sorted(n for n, f in CFG["flavors"].items() if "not_run" not in f))
 
+    def test_matrix_uses_configured_document_limit(self):
+        rows = pm.matrix(dict(CFG, max_docs=5))["include"]
+        self.assertEqual([row.get("max_docs") for row in rows], [5] * len(rows))
+
     def test_gemfile_pins_core_and_names_the_flavor_gem(self):
         g = pm.gemfile(CFG, "iec")
         self.assertIn('gem "metanorma-core", "0.2.15"', g)
