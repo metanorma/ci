@@ -676,15 +676,15 @@ jobs:
           echo "SHOULD_PUBLISH=true" >> "$GITHUB_ENV"
 
       # Publish leg (merged release PR), API-key path: gem build + gem
-      # push with the already-configured credentials. No release_command,
-      # no bundler git machinery — the checkout is detached by design.
+      # push. The checkout is a fresh runner, so the credentials are
+      # written here (the dispatch-run leg has its own copy).
       - if: env.HAS_API_KEY == 'true' && env.skip_push != 'true' && env.BUMP_VIA_PR != 'true' && env.PUBLISH_LEG == 'true'
         name: Build and push gem (API key, publish leg)
         env:
           RUBYGEMS_API_KEY: ${{ secrets.rubygems-api-key }}
         run: |
           mkdir -p ~/.gem
-          envsubst << 'CREDS'
+          envsubst << 'CREDS' > ~/.gem/credentials
           ---
           :rubygems_api_key: ${RUBYGEMS_API_KEY}
           CREDS
