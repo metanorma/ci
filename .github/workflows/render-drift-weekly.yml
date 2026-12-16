@@ -49,6 +49,7 @@ jobs:
           - mn-samples-mbxif
           - mn-samples-pdfa
           - mn-samples-oiml
+          - mn-samples-cie
           - mn-samples-plateau-cg3
     uses: ./.github/workflows/render-baseline.yml
     with:
