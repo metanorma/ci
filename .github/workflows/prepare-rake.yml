@@ -2,6 +2,12 @@ name: prepare-rake
 
 on:
   workflow_call:
+    inputs:
+      macos-runner:
+        description: 'macOS runner label override; empty keeps the shared matrix default'
+        type: string
+        default: ''
+        required: false
     outputs:
       head-tag:
         description: "Will be empty if there is no tag on HEAD"
@@ -52,8 +58,17 @@ jobs:
           echo "head_tag=${tag}" >> "$GITHUB_OUTPUT"
 
       - id: matrix
+        env:
+          MACOS_RUNNER: ${{ inputs.macos-runner }}
         run: |
           value="$(curl -L https://raw.githubusercontent.com/metanorma/ci/main/.github/workflows/ruby-matrix.json)"
+          if [ -n "$MACOS_RUNNER" ]; then
+            # Keep os as the check-name identity; include only changes scheduling.
+            value="$(printf '%s' "$value" | jq -c --arg runner "$MACOS_RUNNER" '
+              .include = ((.include // []) +
+                [.os[] | select(startswith("macos-")) | {os: ., runner: $runner}])
+            ')"
+          fi
           echo "Matrix JSON: ${value}"
           echo "value=$(echo ${value} | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
 

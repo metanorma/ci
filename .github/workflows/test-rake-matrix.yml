@@ -1,0 +1,39 @@
+name: Test rake matrix override
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  matrix-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+      - run: ruby .github/scripts/test-rake-matrix.rb
+
+  intel-ruby:
+    name: Ruby ${{ matrix.ruby }} on macOS Intel
+    runs-on: macos-15-intel
+    needs: matrix-contract
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.4', '4.0']
+    steps:
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: Verify Intel Ruby can run rake
+        shell: bash
+        run: |
+          ruby -e 'abort RUBY_PLATFORM unless RUBY_PLATFORM.include?("x86_64-darwin")'
+          gem install rake --no-document
+          printf 'task(:default) { puts RUBY_DESCRIPTION }\n' > Rakefile
+          rake

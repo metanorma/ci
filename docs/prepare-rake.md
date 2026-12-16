@@ -4,6 +4,16 @@ Reusable workflow that prepares the test environment: detects tags, foreign PRs,
 
 Called internally by `generic-rake.yml`. You should not need to call this directly.
 
+## Inputs
+
+| Input | Required | Default | Description |
+|-------|----------|---------|-------------|
+| `macos-runner` | no | `''` | Add a `runner` override to each macOS matrix leg using `include`. Empty returns the existing matrix unchanged. |
+
+The logical `os` label stays unchanged so callers retain their check names.
+Consumers opting into the override must use `${{ matrix.runner || matrix.os }}`
+for `runs-on`, as `generic-rake.yml` does.
+
 ## Outputs
 
 | Output | Description |

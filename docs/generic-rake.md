@@ -26,6 +26,7 @@ jobs:
 
 | Input | Required | Default | Description |
 |-------|----------|---------|-------------|
+| `macos-runner` | no | `''` | Override the macOS runner label, e.g. `macos-15-intel`. Empty keeps the shared matrix default. Check names remain unchanged. |
 | `cascade` | no | `true` | When true, fire `tests-passed` / `do-release` repository_dispatch after the matrix. When false, skip the cascade job so callers can declare `permissions: contents: read` |
 | `tests-passed-event` | no | `tests-passed` | Event name dispatched after tests pass (only when `cascade: true`) |
 | `release-event` | no | `do-release` | Event name dispatched when tests pass on a tag ref (only when `cascade: true`) |
@@ -52,6 +53,26 @@ jobs:
 4. When `cascade: false`: matrix only — no repository_dispatch. Callers may declare `permissions: contents: read`.
 
 The test matrix is defined in [ruby-matrix.json](../.github/workflows/ruby-matrix.json).
+
+### Override the macOS runner
+
+To use an Intel runner when the default ARM64 pool has capacity problems:
+
+```yaml
+jobs:
+  rake:
+    uses: metanorma/ci/.github/workflows/generic-rake.yml@main
+    with:
+      macos-runner: macos-15-intel
+```
+
+GitHub lists `macos-15-intel` as a [standard Intel runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners),
+and [ruby/setup-ruby](https://github.com/ruby/setup-ruby#supported-platforms) supports macOS 15.
+The runner smoke test in `test-rake-matrix.yml` exercises Ruby 3.4 and 4.0 on this alternative.
+The override applies to every macOS Ruby leg; Linux, Windows, Ruby versions,
+experimental flags, and cascade behavior are unchanged. Job names still use the
+shared matrix OS label (currently `macos-latest`), preserving required-check names.
+Omit the input or set it to `''` to restore the shared default.
 
 ## Least-privilege caller (cascade off)
 
