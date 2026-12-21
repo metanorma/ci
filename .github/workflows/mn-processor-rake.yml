@@ -181,7 +181,8 @@ jobs:
         grep -qE '^[[:space:]]*gem "metanorma-iso"' Gemfile || echo 'gem "metanorma-iso", github: "metanorma/metanorma-iso", branch: "main"' >> Gemfile
         grep -qE '^[[:space:]]*gem "metanorma-ietf"' Gemfile || echo 'gem "metanorma-ietf", github: "metanorma/metanorma-ietf", branch: "main"' >> Gemfile
         grep -qE '^[[:space:]]*gem "metanorma-oiml"' Gemfile || echo 'gem "metanorma-oiml", github: "metanorma/metanorma-oiml", branch: "main"' >> Gemfile
-        grep -qE '^[[:space:]]*gem "metanorma-document"' Gemfile || echo 'gem "metanorma-document", github: "metanorma/metanorma-document", branch: "main"' >> Gemfile
+        # metanorma-document is absorbed into metanorma 3.6; pinning the old gem
+        # shadows the absorbed lib/metanorma/document and breaks flavor loading.
         grep -qE '^[[:space:]]*gem "relaton"' Gemfile || echo 'gem "relaton", "~> 3.1.24"' >> Gemfile
         grep -qE '^[[:space:]]*gem "pubid"' Gemfile || echo 'gem "pubid", "~> 2.0"' >> Gemfile
         grep -qE '^[[:space:]]*gem "sassc-embedded"' Gemfile || echo 'gem "sassc-embedded", "~> 1.80"' >> Gemfile
@@ -285,7 +286,8 @@ jobs:
         grep -qE '^[[:space:]]*gem "metanorma-iso"' Gemfile || echo 'gem "metanorma-iso", github: "metanorma/metanorma-iso", branch: "main"' >> Gemfile
         grep -qE '^[[:space:]]*gem "metanorma-ietf"' Gemfile || echo 'gem "metanorma-ietf", github: "metanorma/metanorma-ietf", branch: "main"' >> Gemfile
         grep -qE '^[[:space:]]*gem "metanorma-oiml"' Gemfile || echo 'gem "metanorma-oiml", github: "metanorma/metanorma-oiml", branch: "main"' >> Gemfile
-        grep -qE '^[[:space:]]*gem "metanorma-document"' Gemfile || echo 'gem "metanorma-document", github: "metanorma/metanorma-document", branch: "main"' >> Gemfile
+        # metanorma-document is absorbed into metanorma 3.6; pinning the old gem
+        # shadows the absorbed lib/metanorma/document and breaks flavor loading.
         grep -qE '^[[:space:]]*gem "relaton"' Gemfile || echo 'gem "relaton", "~> 3.1.24"' >> Gemfile
         grep -qE '^[[:space:]]*gem "pubid"' Gemfile || echo 'gem "pubid", "~> 2.0"' >> Gemfile
         grep -qE '^[[:space:]]*gem "sassc-embedded"' Gemfile || echo 'gem "sassc-embedded", "~> 1.80"' >> Gemfile
