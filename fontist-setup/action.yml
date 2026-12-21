@@ -47,6 +47,18 @@ runs:
       else
         echo "Failed to install fontist" && exit 1
       fi
+      # omnizip >= 0.4.33 supersedes the cabriolet and excavate gems: it
+      # ships their libraries and the cabriolet / excavate executables,
+      # and fontist >= 3.0.57 depends on omnizip instead of excavate.
+      # Remove the superseded gems when omnizip is installed so their
+      # executables do not conflict with omnizip's (keep them while the
+      # installed fontist still declares the excavate dependency).
+      if gem list -i '^omnizip$' >/dev/null 2>&1 &&
+          ruby -e 's = Gem::Specification.find_all_by_name("fontist").max_by(&:version); exit(s && s.runtime_dependencies.none? { |d| d.name == "excavate" } ? 0 : 1)'
+      then
+        gem uninstall --all --ignore-dependencies --executables \
+          cabriolet excavate >/dev/null 2>&1 || true
+      fi
       # Runner images no longer put the gem user-install bin dir on PATH,
       # so `gem install fontist` succeeds while the fontist binary stays
       # unreachable ("fontist: command not found"). Export it for the
