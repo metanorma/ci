@@ -60,8 +60,19 @@ jobs:
       - id: matrix
         env:
           MACOS_RUNNER: ${{ inputs.macos-runner }}
+          # Ruby versions ruby/setup-ruby has no Windows build for yet: the
+          # leg fails at setup ("Unknown version 4.1 for ruby on
+          # windows-2025"), so it is excluded rather than run red. Drop a
+          # version from this list once setup-ruby ships it for Windows.
+          WINDOWS_UNAVAILABLE_RUBIES: '["4.1"]'
         run: |
           value="$(curl -L https://raw.githubusercontent.com/metanorma/ci/main/.github/workflows/ruby-matrix.json)"
+          value="$(printf '%s' "$value" | jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" '
+            [.os[] | select(startswith("windows-"))] as $windows |
+            [.ruby[] | select(.version as $v | $missing | index($v))] as $rubies |
+            [$windows[] as $os | $rubies[] | {os: $os, ruby: .}] as $skip |
+            if ($skip | length) > 0 then .exclude = ((.exclude // []) + $skip) else . end
+          ')"
           if [ -n "$MACOS_RUNNER" ]; then
             # Keep os as the check-name identity; include only changes scheduling.
             value="$(printf '%s' "$value" | jq -c --arg runner "$MACOS_RUNNER" '
