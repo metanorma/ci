@@ -75,4 +75,58 @@ Dir.mktmpdir("rake-matrix") do |dir|
 
     puts "PASS: #{runner.empty? ? 'default matrix unchanged' : runner}"
   end
+
+  # monorepo-per-gem-rake.yml builds its matrices by its own code path.
+  monorepo = YAML.load_file(File.join(workflows, "monorepo-per-gem-rake.yml"))
+  steps = monorepo.dig("jobs", "prepare", "steps")
+  ruby_step = steps.find { |item| item["id"] == "ruby_matrix" }
+  combined_step = steps.find { |item| item["id"] == "combined_matrix" }
+  raise "Monorepo must skip the same Windows Rubies as prepare-rake" unless
+    ruby_step.dig("env", "WINDOWS_UNAVAILABLE_RUBIES") == windows_missing_json
+
+  output = File.join(dir, "monorepo-output")
+  File.write(output, "")
+  env = {
+    "PATH" => "#{dir}:#{ENV.fetch('PATH')}",
+    "MATRIX_FIXTURE" => File.join(workflows, "ruby-matrix.json"),
+    "WINDOWS_UNAVAILABLE_RUBIES" => windows_missing_json,
+    "GITHUB_OUTPUT" => output,
+  }
+  log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c",
+                                ruby_step.fetch("run"))
+  raise "Monorepo ruby matrix failed: #{log}" unless status.success?
+
+  ruby_value = File.read(output).strip.delete_prefix("value=")
+  raise "Unexpected monorepo ruby matrix: #{ruby_value}" unless
+    JSON.parse(ruby_value) == original.merge("exclude" => windows_excludes)
+
+  puts "PASS: monorepo ruby matrix excludes Windows Rubies"
+
+  gems = %w[alpha beta]
+  File.write(output, "")
+  run = combined_step.fetch("run")
+    .gsub("${{ steps.ruby_matrix.outputs.value }}", ruby_value)
+    .gsub("${{ steps.gems_matrix.outputs.value }}", JSON.generate(gems))
+  log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c", run)
+  raise "Monorepo combined matrix failed: #{log}" unless status.success?
+
+  include = JSON.parse(File.read(output).strip.delete_prefix("value="))
+    .fetch("include")
+  expected = gems.flat_map do |gem|
+    original.fetch("ruby").flat_map do |ruby|
+      original.fetch("os").filter_map do |os|
+        next if windows_excludes.include?({ "os" => os, "ruby" => ruby })
+
+        { "gem" => gem, "ruby" => ruby, "os" => os }
+      end
+    end
+  end
+  raise "Unexpected monorepo combined matrix: #{include}" unless
+    include == expected
+  raise "Combined matrix still schedules Windows Ruby 4.1" if
+    include.any? do |e|
+      e["os"].start_with?("windows-") && e.dig("ruby", "version") == "4.1"
+    end
+
+  puts "PASS: monorepo combined matrix skips Windows Rubies"
 end

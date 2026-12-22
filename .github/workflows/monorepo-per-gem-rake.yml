@@ -92,8 +92,20 @@ jobs:
         os.system(f"echo value={result} >> {os.environ['GITHUB_OUTPUT']}")
 
     - id: ruby_matrix
+      env:
+        # Ruby versions ruby/setup-ruby has no Windows build for yet: the
+        # leg fails at setup ("Unknown version 4.1 for ruby on
+        # windows-2025"), so it is excluded rather than run red. Keep in
+        # step with prepare-rake.yml; drop a version once setup-ruby ships it.
+        WINDOWS_UNAVAILABLE_RUBIES: '["4.1"]'
       run: |
         value="$(curl -L https://raw.githubusercontent.com/metanorma/ci/main/.github/workflows/ruby-matrix.json)"
+        value="$(printf '%s' "$value" | jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" '
+          [.os[] | select(startswith("windows-"))] as $windows |
+          [.ruby[] | select(.version as $v | $missing | index($v))] as $rubies |
+          [$windows[] as $os | $rubies[] | {os: $os, ruby: .}] as $skip |
+          if ($skip | length) > 0 then .exclude = ((.exclude // []) + $skip) else . end
+        ')"
         echo "value=$(echo ${value} | tr '\n' ' ')" >> $GITHUB_OUTPUT
 
     - if: ${{ inputs.monorepo }}
@@ -114,16 +126,19 @@ jobs:
         ruby_matrix='${{ steps.ruby_matrix.outputs.value }}'
         gems_array='${{ steps.gems_matrix.outputs.value }}'
 
-        # Create combined matrix
+        # Create combined matrix; an explicit include list ignores the
+        # ruby matrix's exclude, so skip those os/ruby pairs here.
         combined=$(echo "$ruby_matrix" | jq --argjson gems "$gems_array" '
           .ruby as $ruby_configs |
           .os as $os_list |
+          (.exclude // []) as $skip |
           $gems as $gem_list |
           {
             "include": [
               $gem_list[] as $gem |
               $ruby_configs[] as $ruby |
               $os_list[] as $os |
+              select($skip | index([{"os": $os, "ruby": $ruby}]) | not) |
               {
                 "gem": $gem,
                 "ruby": $ruby,
