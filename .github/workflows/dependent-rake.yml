@@ -64,8 +64,8 @@ jobs:
     - id: build-matrix
       run: |
         wget https://raw.githubusercontent.com/metanorma/ci/main/.github/workflows/ruby-matrix.json
-        # remove 'middle' & 'experimental' versions
-        echo "$(jq 'del(.ruby[1, 2])' ruby-matrix.json)" > ruby-matrix.json
+        # keep the first non-experimental version for downstream builds
+        echo "$(jq '.ruby = ([.ruby[] | select(.experimental == false)][0:1])' ruby-matrix.json)" > ruby-matrix.json
         if [ -n "${{ inputs.matrix_os }}" ]; then
           echo "$(jq '.os = ${{inputs.matrix_os}}' ruby-matrix.json)" > ruby-matrix.json
         fi
