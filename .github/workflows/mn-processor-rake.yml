@@ -100,8 +100,8 @@ jobs:
               exit 0
             fi
           fi
-          # remove 'middle' & 'experimental' versions
-          echo "$(jq 'del(.ruby[1, 2])' ruby-matrix.json)" > ruby-matrix.json
+          # keep the first non-experimental version for downstream builds
+          echo "$(jq '.ruby = ([.ruby[] | select(.experimental == false)][0:1])' ruby-matrix.json)" > ruby-matrix.json
           echo "matrix=$(jq -s add ${{ inputs.samples-matrix-json-file }} ruby-matrix.json | tr '\n' ' ')" >> $GITHUB_OUTPUT
 
       - id: build-templates-matrix
