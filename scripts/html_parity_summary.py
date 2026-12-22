@@ -24,6 +24,7 @@ def main(flavor, work):
     with open(os.path.join(work, "xml.log")) as fh:
         total = sum(1 for line in fh if line.startswith(("XML ok ", "XML FAILED ")))
     both = missing = gone = old_blocks = empty_old = 0
+    lost = {}
     for old in sorted(glob.glob(os.path.join(work, "isodoc", "*.html"))):
         new = os.path.join(work, "document", os.path.basename(old))
         if not os.path.exists(new):
@@ -36,12 +37,16 @@ def main(flavor, work):
         old_blocks += len(legacy)
         empty_old += not legacy
         missing += compared["missing"]
+        lost[os.path.basename(old)] = compared["missing_blocks"]
         gone += sum(1 for m in compared["missing_blocks"] if squash(m["text"]) not in whole)
     if both:
         html_parity.main([flavor, "--mode", "content", "--max-missing", "0",
                           "--isodoc-dir", os.path.join(work, "isodoc"),
                           "--document-dir", os.path.join(work, "document"),
                           "--out-dir", os.path.join(work, "signoff")])
+        # the comparator's report keeps only 20 blocks a document
+        with open(os.path.join(work, "signoff", f"{flavor}.lost.json"), "w", encoding="utf-8") as fh:
+            json.dump(lost, fh, ensure_ascii=False, indent=1)
     passed = 0 < both == total and not empty_old and missing == 0
     print("RESULT " + json.dumps({"flavor": flavor, "pass": passed, "documents": total,
                                   "compared": both, "old_blocks": old_blocks,

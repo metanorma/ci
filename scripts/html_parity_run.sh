@@ -18,11 +18,13 @@ fail() {
 }
 cfg() {
   python3 -I -c 'import json,sys
-v = json.load(open(sys.argv[1]))["flavors"][sys.argv[2]][sys.argv[3]]
+v = json.load(open(sys.argv[1]))["flavors"][sys.argv[2]].get(sys.argv[3], "")
 print(" ".join(v) if isinstance(v, list) else v)' "$S/html_parity_flavors.json" "$F" "$1"
 }
 
 REPO=$(cfg samples) REF=$(cfg samples_ref) BASE=$(cfg base) GEMS=$(cfg gems)
+# gems a flavor needs today that its pinned old side did not
+NEW_GEMS=$(cfg new_gems)
 # fetch only the pinned commit: some samples repos have very large histories
 rm -rf "${W:?}/samples"
 git init -q "$W/samples" || fail samples
@@ -37,9 +39,11 @@ fi
   echo 'source "https://rubygems.org"'
   echo 'gem "metanorma", git: "https://github.com/metanorma/metanorma"'
   echo 'gem "relaton", git: "https://github.com/relaton/relaton"'
-  for g in $GEMS; do echo "gem \"$g\""; done
+  for g in $GEMS $NEW_GEMS; do echo "gem \"$g\""; done
   # mml 2.4.16 calls a method released lutaml-model (0.8.219) lacks
   echo 'gem "mml", "2.4.15"'
+  # plurimath 0.12.23 fails to parse formulas
+  echo 'gem "plurimath", "0.12.22"'
   # leptris 1.10.8.4 shipped no arm64-darwin build
   if [ "$(uname -sm)" = "Darwin arm64" ]; then echo 'gem "leptris", "1.10.8.3"'; fi
 } > "$W/new/Gemfile"

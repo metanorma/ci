@@ -68,7 +68,10 @@
         "metanorma-iho"
       ],
       "samples": "metanorma/mn-samples-iho",
-      "samples_ref": "c899a61c2ec6326b2690556d99dda6e027fbf73c"
+      "samples_ref": "c899a61c2ec6326b2690556d99dda6e027fbf73c",
+      "new_gems": [
+        "metanorma-iso"
+      ]
     },
     "iso": {
       "kind": "flavor",
@@ -165,7 +168,10 @@
         "metanorma-iso"
       ],
       "samples": "metanorma/mn-samples-cie",
-      "samples_ref": "15fb26215890cd570268c811ca961c792accf8c2"
+      "samples_ref": "15fb26215890cd570268c811ca961c792accf8c2",
+      "new_gems": [
+        "metanorma-cie"
+      ]
     },
     "elf": {
       "kind": "taste",
@@ -192,7 +198,10 @@
         "metanorma-iho"
       ],
       "samples": "metanorma/mn-samples-iala",
-      "samples_ref": "18a411ffd497c2cb8055eb60c1ccf1d11c471e2e"
+      "samples_ref": "18a411ffd497c2cb8055eb60c1ccf1d11c471e2e",
+      "new_gems": [
+        "metanorma-iso"
+      ]
     },
     "jcgm": {
       "kind": "taste",
@@ -219,7 +228,10 @@
         "metanorma-iso"
       ],
       "samples": "metanorma/mn-samples-oiml",
-      "samples_ref": "e71d5c85ffad91c526826510fd973abe5c8d7b77"
+      "samples_ref": "e71d5c85ffad91c526826510fd973abe5c8d7b77",
+      "new_gems": [
+        "metanorma-oiml"
+      ]
     },
     "pdfa": {
       "kind": "taste",
@@ -228,7 +240,10 @@
         "metanorma-ribose"
       ],
       "samples": "metanorma/mn-samples-pdfa",
-      "samples_ref": "2f49e0908e1104f2cb63b2e206f54b32ff6b5ecd"
+      "samples_ref": "2f49e0908e1104f2cb63b2e206f54b32ff6b5ecd",
+      "new_gems": [
+        "metanorma-pdfa"
+      ]
     },
     "swf": {
       "kind": "taste",
@@ -246,7 +261,10 @@
         "metanorma-iho"
       ],
       "samples": "metanorma/mn-samples-wmo",
-      "samples_ref": "b09a65cdda38b1a6fdbffbf2f9f4e1a7be53cecd"
+      "samples_ref": "b09a65cdda38b1a6fdbffbf2f9f4e1a7be53cecd",
+      "new_gems": [
+        "metanorma-iso"
+      ]
     },
     "dsa": {
       "kind": "taste",
