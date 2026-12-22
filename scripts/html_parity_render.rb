@@ -26,7 +26,9 @@ end
 
 def expand(samples, file)
   path = File.join(samples, file)
-  return [file.sub(/\.xml\z/, ".adoc")] unless file.end_with?(".yml") && File.file?(path)
+  unless file.end_with?(".yml") && File.file?(path)
+    return [file.sub(/\.xml\z/, ".adoc")]
+  end
 
   filerefs(YAML.load_file(path, aliases: true, permitted_classes: [Date, Time]))
     .flat_map { |ref| expand(samples, File.join(File.dirname(file), ref)) }
@@ -75,9 +77,10 @@ else
     script = doc.at_xpath("#{bib}/*[local-name()='script']")&.text || "Latn"
     target = File.join(out, "#{idx}.html")
     Dir.chdir(File.dirname(xml)) do
-      conv = Metanorma::Core::Isodoc.create(flavor.to_sym, lang: lang, script: script,
-                                                           presxml: false,
-                                                           html_engine: engine.to_sym)
+      conv = Metanorma::Core::Isodoc.create(
+        flavor.to_sym,
+        lang: lang, script: script, presxml: false, html_engine: engine.to_sym,
+      )
       warn "CONVERTER #{engine}: #{conv.class}" unless shown
       shown = true
       conv.convert(xml, content, false, target)
