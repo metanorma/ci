@@ -23,11 +23,14 @@ print(" ".join(v) if isinstance(v, list) else v)' "$S/html_parity_flavors.json" 
 }
 
 REPO=$(cfg samples) REF=$(cfg samples_ref) BASE=$(cfg base) GEMS=$(cfg gems)
-[ -d "$W/samples" ] || git clone -q "https://github.com/$REPO.git" "$W/samples" || fail samples
-(cd "$W/samples" && git checkout -q "$REF") || fail samples
+# fetch only the pinned commit: some samples repos have very large histories
+rm -rf "${W:?}/samples"
+git init -q "$W/samples" || fail samples
+(cd "$W/samples" && git fetch -q --depth 1 "https://github.com/$REPO.git" "$REF" &&
+  git checkout -q FETCH_HEAD) || fail samples
 # mn-samples-swf commits gitlinks without a .gitmodules
 if [ -f "$W/samples/.gitmodules" ]; then
-  (cd "$W/samples" && git submodule update -q --init --recursive) || fail samples
+  (cd "$W/samples" && git submodule update -q --init --recursive --depth 1) || fail samples
 fi
 
 {
