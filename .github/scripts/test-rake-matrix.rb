@@ -34,6 +34,18 @@ end
 raise "Input must be passed through the environment" unless
   step.dig("env", "MACOS_RUNNER") == "${{ inputs.macos-runner }}"
 
+windows_missing_json = step.dig("env", "WINDOWS_UNAVAILABLE_RUBIES")
+windows_missing = JSON.parse(windows_missing_json)
+raise "Ruby 4.1 has no setup-ruby Windows build yet" unless
+  windows_missing.include?("4.1")
+
+windows_excludes = original.fetch("os").grep(/\Awindows-/).flat_map do |os|
+  original.fetch("ruby").select { |r| windows_missing.include?(r["version"]) }
+    .map { |ruby| { "os" => os, "ruby" => ruby } }
+end
+raise "Expected a Windows exclusion for Ruby 4.1" unless
+  windows_excludes.any? { |e| e.dig("ruby", "version") == "4.1" }
+
 Dir.mktmpdir("rake-matrix") do |dir|
   # Exercise the workflow's actual shell with the committed matrix, offline.
   curl = File.join(dir, "curl")
@@ -46,6 +58,7 @@ Dir.mktmpdir("rake-matrix") do |dir|
       "PATH" => "#{dir}:#{ENV.fetch('PATH')}",
       "MATRIX_FIXTURE" => File.join(workflows, "ruby-matrix.json"),
       "MACOS_RUNNER" => runner,
+      "WINDOWS_UNAVAILABLE_RUBIES" => windows_missing_json,
       "GITHUB_OUTPUT" => output,
     }
     log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c",
@@ -53,7 +66,7 @@ Dir.mktmpdir("rake-matrix") do |dir|
     raise "Matrix preparation failed: #{log}" unless status.success?
 
     matrix = JSON.parse(File.read(output).delete_prefix("value="))
-    expected = original.dup
+    expected = original.merge("exclude" => windows_excludes)
     unless runner.empty?
       expected["include"] = [{ "os" => "macos-latest", "runner" => runner }]
     end
