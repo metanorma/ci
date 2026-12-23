@@ -591,6 +591,54 @@ jobs:
             # merges — the publish leg fires on that merge exactly the
             # same.
             PRNUM=$(basename "$PR_URL")
+            # Gate on the repo's own checks before enabling auto-merge ----
+            # Auto-merge honours only a repository's REQUIRED checks, and
+            # many repos require only cla/ribose — so the bump could land
+            # before the test workflow finished (2026-12-22: mml 2.4.16
+            # shipped a call absent from the lutaml-model floor its
+            # constraint allowed; a bump merged with a red test run).
+            # Wait for every check the PR reports to complete green; a
+            # failing check leaves the PR open for a maintainer and fails
+            # this run. A repo that reports no checks has no test workflow
+            # to gate on: warn and keep the old path.
+            echo "Waiting for the release PR's checks to complete..."
+            checks_state="pending"
+            empty_rounds=0
+            for i in $(seq 1 180); do
+              checks_json=$(gh pr checks "$PRNUM" --json name,bucket 2>/dev/null || true)
+              total=$(printf '%s' "$checks_json" | jq 'length' 2>/dev/null || echo 0)
+              if [ "${total:-0}" = "0" ]; then
+                empty_rounds=$((empty_rounds + 1))
+                if [ "$empty_rounds" -ge 12 ]; then
+                  checks_state="none"
+                  break
+                fi
+                sleep 20
+                continue
+              fi
+              empty_rounds=0
+              failed=$(printf '%s' "$checks_json" | jq '[.[] | select(.bucket == "fail" or .bucket == "cancel")] | length')
+              if [ "${failed:-0}" -gt 0 ]; then
+                echo "::error title=Release PR checks failed::${PR_URL} has failing checks; fix them and merge the PR manually, then dispatch next_version=skip to publish."
+                printf '%s' "$checks_json" \
+                  | jq -r '.[] | select(.bucket == "fail" or .bucket == "cancel") | "  \(.bucket) \(.name)"' >&2
+                exit 1
+              fi
+              pending=$(printf '%s' "$checks_json" | jq '[.[] | select(.bucket == "pending")] | length')
+              if [ "${pending:-0}" = "0" ]; then
+                checks_state="passed"
+                break
+              fi
+              sleep 20
+            done
+            case "$checks_state" in
+              passed) echo "Release PR checks passed" ;;
+              none) echo "::warning title=No PR checks::${PR_URL} reports no checks; there is no test workflow to gate the release PR on." ;;
+              *)
+                echo "::error title=Release PR checks did not finish::${PR_URL} still has pending checks after 60 minutes; merge it once they pass, then dispatch next_version=skip."
+                exit 1
+                ;;
+            esac
             if ! gh pr merge "$PRNUM" --auto --rebase 2> /tmp/automerge-err.txt; then
               cat /tmp/automerge-err.txt >&2 || true
               echo "::warning title=Auto-merge unavailable::Merge the release PR manually — this run waits for the merge and publishes from it."
