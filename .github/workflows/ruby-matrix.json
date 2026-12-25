@@ -16,7 +16,7 @@
       "version": "4.1",
       "rubygems": "latest",
       "bundler": "default",
-      "experimental": true
+      "experimental": false
     }
   ],
   "os": [
