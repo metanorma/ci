@@ -13,15 +13,22 @@ prepare = YAML.load_file(File.join(workflows, "prepare-rake.yml"))
 original = JSON.parse(File.read(File.join(workflows, "ruby-matrix.json")))
 
 [generic, prepare].each do |workflow|
-  input = workflow.fetch("on", workflow[true]).fetch("workflow_call")
-    .fetch("inputs").fetch("macos-runner")
+  call = workflow.fetch("on", workflow[true]).fetch("workflow_call")
+  inputs = call.fetch("inputs")
+  input = inputs.fetch("macos-runner")
   raise "Override must be an optional string with an empty default" unless
     input.values_at("type", "required", "default") == ["string", false, ""]
+  required = inputs.fetch("required-rubies")
+  raise "required-rubies must be an optional string defaulting to []" unless
+    required.values_at("type", "required", "default") == ["string", false, "[]"]
 end
 
 jobs = generic.fetch("jobs")
 raise "Caller must forward the override" unless
   jobs.dig("prepare", "with", "macos-runner") == "${{ inputs.macos-runner }}"
+raise "Caller must forward required-rubies" unless
+  jobs.dig("prepare", "with",
+           "required-rubies") == "${{ inputs.required-rubies }}"
 raise "Runner override must control scheduling" unless
   jobs.dig("rake", "runs-on") == "${{ matrix.runner || matrix.os }}"
 raise "Required check names must stay stable" unless
@@ -59,6 +66,7 @@ Dir.mktmpdir("rake-matrix") do |dir|
       "MATRIX_FIXTURE" => File.join(workflows, "ruby-matrix.json"),
       "MACOS_RUNNER" => runner,
       "WINDOWS_UNAVAILABLE_RUBIES" => windows_missing_json,
+      "REQUIRED_RUBIES" => "[]",
       "GITHUB_OUTPUT" => output,
     }
     log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c",
@@ -75,6 +83,43 @@ Dir.mktmpdir("rake-matrix") do |dir|
 
     puts "PASS: #{runner.empty? ? 'default matrix unchanged' : runner}"
   end
+
+  # required-rubies promotes the caller-named Ruby out of the experimental
+  # lane (continue-on-error) without moving the shared matrix for anyone
+  # else; the Windows skip still matches on the version, not the flag.
+  output = File.join(dir, "output-required")
+  File.write(output, "")
+  env = {
+    "PATH" => "#{dir}:#{ENV.fetch('PATH')}",
+    "MATRIX_FIXTURE" => File.join(workflows, "ruby-matrix.json"),
+    "MACOS_RUNNER" => "",
+    "WINDOWS_UNAVAILABLE_RUBIES" => windows_missing_json,
+    "REQUIRED_RUBIES" => '["4.1"]',
+    "GITHUB_OUTPUT" => output,
+  }
+  log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c",
+                                step.fetch("run"))
+  raise "Required-rubies matrix failed: #{log}" unless status.success?
+
+  matrix = JSON.parse(File.read(output).delete_prefix("value="))
+  promoted = original.fetch("ruby").map do |ruby|
+    ruby["version"] == "4.1" ? ruby.merge("experimental" => false) : ruby
+  end
+  required_excludes = original.fetch("os").grep(/\Awindows-/).flat_map do |os|
+    promoted.select { |r| windows_missing.include?(r["version"]) }
+      .map { |ruby| { "os" => os, "ruby" => ruby } }
+  end
+  expected = original.merge("ruby" => promoted,
+                            "exclude" => required_excludes)
+  raise "Unexpected required-rubies matrix: #{matrix}" unless matrix == expected
+  raise "4.1 must be a required leg" unless
+    matrix.fetch("ruby").any? do |r|
+      r["version"] == "4.1" && r["experimental"] == false
+    end
+  raise "Windows 4.1 must stay excluded" unless
+    required_excludes.any? { |e| e.dig("ruby", "version") == "4.1" }
+
+  puts "PASS: required-rubies promotes 4.1 and keeps the Windows skip"
 
   # monorepo-per-gem-rake.yml builds its matrices by its own code path.
   monorepo = YAML.load_file(File.join(workflows, "monorepo-per-gem-rake.yml"))
