@@ -97,6 +97,8 @@ jobs:
         # leg fails at setup ("Unknown version 4.1 for ruby on
         # windows-2025"), so it is excluded rather than run red. Keep in
         # step with prepare-rake.yml; drop a version once setup-ruby ships it.
+        # Ruby 4.1.0 is GA (2026-12-25) and required in ruby-matrix.json;
+        # its Windows build is still pending in ruby/setup-ruby + ruby-builder.
         WINDOWS_UNAVAILABLE_RUBIES: '["4.1"]'
       run: |
         value="$(curl -L https://raw.githubusercontent.com/metanorma/ci/main/.github/workflows/ruby-matrix.json)"

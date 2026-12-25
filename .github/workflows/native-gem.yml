@@ -68,6 +68,8 @@ jobs:
         ruby: ${{ fromJson(inputs.ruby_versions) }}
         exclude:
           # ruby/setup-ruby has no Windows build of Ruby 4.1 yet.
+          # Ruby 4.1.0 is GA (2026-12-25); the Windows build is still pending
+          # in ruby/setup-ruby + ruby-builder.
           - os: windows-latest
             ruby: '4.1'
     runs-on: ${{ matrix.os }}
