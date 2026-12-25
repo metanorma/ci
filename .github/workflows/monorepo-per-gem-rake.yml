@@ -93,11 +93,10 @@ jobs:
 
     - id: ruby_matrix
       env:
-        # Ruby versions ruby/setup-ruby has no Windows build for yet: the
-        # leg fails at setup ("Unknown version 4.1 for ruby on
-        # windows-2025"), so it is excluded rather than run red. Keep in
-        # step with prepare-rake.yml; drop a version once setup-ruby ships it.
-        WINDOWS_UNAVAILABLE_RUBIES: '["4.1"]'
+        # Rubies ruby/setup-ruby has no Windows build for. Empty since
+        # setup-ruby v1.350.0 ships Ruby 4.1.0 on every platform. Keep in
+        # step with prepare-rake.yml.
+        WINDOWS_UNAVAILABLE_RUBIES: '[]'
       run: |
         value="$(curl -L https://raw.githubusercontent.com/metanorma/ci/main/.github/workflows/ruby-matrix.json)"
         value="$(printf '%s' "$value" | jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" '

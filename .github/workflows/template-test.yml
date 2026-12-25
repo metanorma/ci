@@ -30,7 +30,7 @@ jobs:
           cat .github/workflows/matrix.json                                        | \
             jq '. + {"experimental": [false]}'                                     | \
             jq '. + {"ruby": ["3.4", "3.3", "4.0", "4.1"]}'                               | \
-            jq -c '. + {"os": ["macos-latest", "ubuntu-latest", "windows-latest" ]} + {"exclude": [{"ruby": "4.1", "os": "windows-latest"}]}' \
+            jq -c '. + {"os": ["macos-latest", "ubuntu-latest", "windows-latest" ]}' \
             > matrix.json.tmp && mv matrix.json.tmp .github/workflows/matrix.json
 
           echo "matrix=$(cat .github/workflows/matrix.json)" >> $GITHUB_OUTPUT
