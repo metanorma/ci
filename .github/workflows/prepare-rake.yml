@@ -75,6 +75,9 @@ jobs:
           # leg fails at setup ("Unknown version 4.1 for ruby on
           # windows-2025"), so it is excluded rather than run red. Drop a
           # version from this list once setup-ruby ships it for Windows.
+          # Ruby 4.1.0 is GA (2026-12-25) and required in ruby-matrix.json (#609);
+          # setup-ruby v1.350.0 serves 4.1.0 for macOS/Linux only — no Windows
+          # build yet — so this exclusion stays until ruby-builder ships it.
           WINDOWS_UNAVAILABLE_RUBIES: '["4.1"]'
           REQUIRED_RUBIES: ${{ inputs.required-rubies }}
         run: |
