@@ -27,6 +27,7 @@ jobs:
 | Input | Required | Default | Description |
 |-------|----------|---------|-------------|
 | `macos-runner` | no | `''` | Override the macOS runner label, e.g. `macos-15-intel`. Empty keeps the shared matrix default. Check names remain unchanged. |
+| `required-rubies` | no | `'[]'` | JSON array of Ruby versions the caller requires, e.g. `'["4.1"]'`. Those legs lose the shared `experimental: true` flag (`continue-on-error`) and a failure fails the matrix. Empty keeps the shared flags. |
 | `cascade` | no | `true` | When true, fire `tests-passed` / `do-release` repository_dispatch after the matrix. When false, skip the cascade job so callers can declare `permissions: contents: read` |
 | `tests-passed-event` | no | `tests-passed` | Event name dispatched after tests pass (only when `cascade: true`) |
 | `release-event` | no | `do-release` | Event name dispatched when tests pass on a tag ref (only when `cascade: true`) |

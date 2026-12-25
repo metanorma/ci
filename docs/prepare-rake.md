@@ -9,6 +9,7 @@ Called internally by `generic-rake.yml`. You should not need to call this direct
 | Input | Required | Default | Description |
 |-------|----------|---------|-------------|
 | `macos-runner` | no | `''` | Add a `runner` override to each macOS matrix leg using `include`. Empty returns the existing matrix unchanged. |
+| `required-rubies` | no | `'[]'` | JSON array of Ruby versions the caller requires, e.g. `'["4.1"]'`. Those entries lose the shared `experimental: true` flag, so their legs run without `continue-on-error` and a failure fails the matrix. Empty keeps the shared flags. |
 
 The logical `os` label stays unchanged so callers retain their check names.
 Consumers opting into the override must use `${{ matrix.runner || matrix.os }}`

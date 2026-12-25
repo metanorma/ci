@@ -8,6 +8,14 @@ on:
         type: string
         default: ''
         required: false
+      required-rubies:
+        description: >-
+          JSON array of Ruby versions this caller requires (no
+          `continue-on-error`), even while the shared matrix still marks them
+          experimental. Example: '["4.1"]'. Empty keeps the shared flags.
+        type: string
+        default: '[]'
+        required: false
       cascade:
         description: >
           When true (default), fire tests-passed / do-release repository_dispatch
@@ -89,6 +97,7 @@ jobs:
     uses: metanorma/ci/.github/workflows/prepare-rake.yml@main
     with:
       macos-runner: ${{ inputs.macos-runner }}
+      required-rubies: ${{ inputs.required-rubies }}
 
   # rhoella is the stack's locale layer; a gemspec or Gemfile that declares
   # twitter_cldr / cldr-plurals-runtime-rb again fails here, for every gem on
