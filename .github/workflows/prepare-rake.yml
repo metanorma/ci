@@ -79,7 +79,7 @@ jobs:
           REQUIRED_RUBIES: ${{ inputs.required-rubies }}
         run: |
           value="$(curl -L https://raw.githubusercontent.com/metanorma/ci/main/.github/workflows/ruby-matrix.json)"
-          value="$(printf '%s' "$value" | jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" --argjson required "$REQUIRED_RUBIES" '
+          value="$(printf '%s' "$value" | jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" --argjson required "${REQUIRED_RUBIES:-[]}" '
             # Caller-mandated Rubies lose the experimental flag first, so a
             # failure on them fails the matrix (generic-rake keys
             # `continue-on-error` off that flag).
