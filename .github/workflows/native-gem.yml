@@ -66,6 +66,11 @@ jobs:
       matrix:
         os: ${{ fromJson(inputs.os_list) }}
         ruby: ${{ fromJson(inputs.ruby_versions) }}
+        exclude:
+          # ruby/setup-ruby has no Windows build of Ruby 4.1 yet
+          # (ruby-builder ruby-4.1.0 ships darwin + ubuntu assets only).
+          - os: windows-latest
+            ruby: '4.1'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
