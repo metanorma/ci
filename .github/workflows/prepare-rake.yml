@@ -71,9 +71,12 @@ jobs:
       - id: matrix
         env:
           MACOS_RUNNER: ${{ inputs.macos-runner }}
-          # Rubies ruby/setup-ruby has no Windows build for. Empty since
-          # setup-ruby v1.350.0 ships Ruby 4.1.0 on every platform.
-          WINDOWS_UNAVAILABLE_RUBIES: '[]'
+          # Rubies ruby/setup-ruby has no Windows build for yet: the leg
+          # fails at setup ("Unknown version 4.1 for ruby on windows-2025").
+          # ruby-builder ruby-4.1.0 (2026-12-25) ships darwin + ubuntu assets
+          # only — no Windows build — so 4.1 is excluded rather than run red.
+          # Drop a version from this list once setup-ruby ships it for Windows.
+          WINDOWS_UNAVAILABLE_RUBIES: '["4.1"]'
           REQUIRED_RUBIES: ${{ inputs.required-rubies }}
         run: |
           value="$(curl -L https://raw.githubusercontent.com/metanorma/ci/main/.github/workflows/ruby-matrix.json)"

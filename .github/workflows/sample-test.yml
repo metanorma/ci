@@ -43,9 +43,6 @@ jobs:
           - ruby: '4.1'
             os: macos-latest
             experimental: false
-          - ruby: '4.1'
-            os: windows-latest
-            experimental: false
     steps:
       - uses: actions/checkout@v6
         with:
