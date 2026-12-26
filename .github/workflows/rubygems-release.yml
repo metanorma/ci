@@ -132,7 +132,10 @@ jobs:
   # `workflow_dispatch` leg. See docs/rubygems-release.md and metanorma/ci#309.
   preflight:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    # ubuntu-latest resolves to 26.04, whose runner pool is heavily backlogged
+    # (dispatches sit queued for hours); 24.04 is what ubuntu-latest was and
+    # starts at once.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
@@ -232,7 +235,7 @@ jobs:
       (github.event_name != 'pull_request' ||
         (github.event.pull_request.merged == true &&
          startsWith(github.event.pull_request.head.ref, 'release/')))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ${{ inputs.environment }}
     outputs:
       published: ${{ steps.provenance-meta.outputs.published }}
@@ -605,6 +608,11 @@ jobs:
             checks_state="pending"
             empty_rounds=0
             for i in $(seq 1 180); do
+              state=$(gh pr view "$PRNUM" --json state --jq .state 2>/dev/null || true)
+              if [ "$state" = "MERGED" ]; then
+                checks_state="merged"
+                break
+              fi
               checks_json=$(gh pr checks "$PRNUM" --json name,bucket 2>/dev/null || true)
               total=$(printf '%s' "$checks_json" | jq 'length' 2>/dev/null || echo 0)
               if [ "${total:-0}" = "0" ]; then
@@ -633,6 +641,7 @@ jobs:
             done
             case "$checks_state" in
               passed) echo "Release PR checks passed" ;;
+              merged) echo "Release PR was merged while its checks were pending — publishing from the merge commit" ;;
               none) echo "::warning title=No PR checks::${PR_URL} reports no checks; there is no test workflow to gate the release PR on." ;;
               *)
                 echo "::error title=Release PR checks did not finish::${PR_URL} still has pending checks after 60 minutes; merge it once they pass, then dispatch next_version=skip."
