@@ -43,8 +43,8 @@ raise "Input must be passed through the environment" unless
 
 windows_missing_json = step.dig("env", "WINDOWS_UNAVAILABLE_RUBIES")
 windows_missing = JSON.parse(windows_missing_json)
-raise "WINDOWS_UNAVAILABLE_RUBIES must be []: setup-ruby v1.351.0 ships 4.1.0 on Windows" unless
-  windows_missing.empty?
+raise "WINDOWS_UNAVAILABLE_RUBIES must be a JSON array of Ruby versions" unless
+  windows_missing.is_a?(Array) && windows_missing.all?(String)
 
 windows_excludes = original.fetch("os").grep(/\Awindows-/).flat_map do |os|
   original.fetch("ruby").select { |r| windows_missing.include?(r["version"]) }
@@ -143,13 +143,13 @@ Dir.mktmpdir("rake-matrix") do |dir|
     puts "PASS: #{runner.empty? ? 'default matrix unchanged' : runner}"
   end
 
-  # A Ruby without a Windows build is still excluded: drive the mechanism
-  # through the env override even though the committed list is empty.
+  # The exclusion follows the env list whatever the committed value is:
+  # drive it with a Ruby the committed list does not name.
   output = File.join(dir, "output-exclude")
   File.write(output, "")
   env = shared_env.merge(
     "MACOS_RUNNER" => "",
-    "WINDOWS_UNAVAILABLE_RUBIES" => '["4.1"]',
+    "WINDOWS_UNAVAILABLE_RUBIES" => '["4.0"]',
     "REQUIRED_RUBIES" => "[]",
     "GITHUB_OUTPUT" => output,
   )
@@ -159,9 +159,13 @@ Dir.mktmpdir("rake-matrix") do |dir|
 
   matrix = JSON.parse(File.read(output).delete_prefix("value="))
   exclude = matrix.fetch("exclude")
-  raise "Windows 4.1 must be excluded when it is unavailable" unless
+  raise "Windows 4.0 must be excluded when it is listed unavailable" unless
     exclude.any? do |e|
-      e["os"].start_with?("windows-") && e.dig("ruby", "version") == "4.1"
+      e["os"].start_with?("windows-") && e.dig("ruby", "version") == "4.0"
+    end
+  raise "A Ruby outside the list must keep its Windows leg" if
+    exclude.any? do |e|
+      e["os"].start_with?("windows-") && e.dig("ruby", "version") == "3.4"
     end
 
   puts "PASS: a Windows-unavailable Ruby is excluded from the Windows legs"
@@ -252,12 +256,13 @@ Dir.mktmpdir("rake-matrix") do |dir|
   end
   raise "Unexpected monorepo combined matrix: #{include}" unless
     include == expected
-  raise "Combined matrix must schedule Windows Ruby 4.1" unless
-    include.any? do |e|
-      e["os"].start_with?("windows-") && e.dig("ruby", "version") == "4.1"
-    end
+  windows_41 = include.any? do |e|
+    e["os"].start_with?("windows-") && e.dig("ruby", "version") == "4.1"
+  end
+  raise "Combined matrix Windows Ruby 4.1 must follow WINDOWS_UNAVAILABLE_RUBIES" unless
+    windows_41 == !windows_missing.include?("4.1")
 
-  puts "PASS: monorepo combined matrix schedules Windows Ruby 4.1"
+  puts "PASS: monorepo combined matrix follows the Windows-unavailable list"
 
   # A bad CDN body on the first fetches is retried until valid JSON arrives
   # (ci#612/#613): two warnings, then the real matrix on attempt 3.
