@@ -91,6 +91,36 @@ jobs:
         print(f"The result is: {result}")
         os.system(f"echo value={result} >> {os.environ['GITHUB_OUTPUT']}")
 
+    - id: shared
+      name: Fetch the shared ruby matrix and config
+      run: |
+        # raw.githubusercontent.com intermittently answers a ~470-byte
+        # non-JSON page (metanorma/ci#612, #613). A bare `curl -L` exits 0 on
+        # it, jq then dies in the next step and every test leg is skipped.
+        # Retry; require HTTP 200 + valid JSON; print the body when giving up.
+        fetch() {
+          url="$1"
+          dest="$2"
+          attempt=1
+          while :; do
+            status="$(curl -sSL -o "$dest" -w '%{http_code}' "$url")" || status="000"
+            if [ "$status" = "200" ] && jq -e . "$dest" >/dev/null 2>&1; then
+              return 0
+            fi
+            echo "::warning::fetching $url: HTTP $status, $(wc -c < "$dest" 2>/dev/null || echo 0) bytes (attempt $attempt)"
+            if [ "$attempt" -ge 5 ]; then
+              echo "::error::could not fetch valid JSON from $url after $attempt attempts; body: $(head -c 300 "$dest" 2>/dev/null)"
+              return 1
+            fi
+            attempt=$((attempt + 1))
+            sleep 2
+          done
+        }
+        fetch https://raw.githubusercontent.com/metanorma/ci/main/.github/workflows/ruby-matrix.json \
+          "$RUNNER_TEMP/ruby-matrix.json"
+        fetch https://raw.githubusercontent.com/metanorma/ci/main/.github/workflows/config.json \
+          "$RUNNER_TEMP/config.json"
+
     - id: ruby_matrix
       env:
         # Rubies ruby/setup-ruby has no Windows build for yet: the leg
@@ -99,13 +129,12 @@ jobs:
         # step with prepare-rake.yml; drop a version once setup-ruby ships it.
         WINDOWS_UNAVAILABLE_RUBIES: '["4.1"]'
       run: |
-        value="$(curl -L https://raw.githubusercontent.com/metanorma/ci/main/.github/workflows/ruby-matrix.json)"
-        value="$(printf '%s' "$value" | jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" '
+        value="$(jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" '
           [.os[] | select(startswith("windows-"))] as $windows |
           [.ruby[] | select(.version as $v | $missing | index($v))] as $rubies |
           [$windows[] as $os | $rubies[] | {os: $os, ruby: .}] as $skip |
           if ($skip | length) > 0 then .exclude = ((.exclude // []) + $skip) else . end
-        ')"
+        ' "$RUNNER_TEMP/ruby-matrix.json")"
         echo "value=$(echo ${value} | tr '\n' ' ')" >> $GITHUB_OUTPUT
 
     - if: ${{ inputs.monorepo }}
@@ -152,7 +181,7 @@ jobs:
 
     - id: config
       run: |
-        value="$(curl -L https://raw.githubusercontent.com/metanorma/ci/main/.github/workflows/config.json | jq .ruby.version -r)"
+        value="$(jq .ruby.version -r "$RUNNER_TEMP/config.json")"
         echo "default_ruby_version=${value}" >> $GITHUB_OUTPUT
 
     - id: repo_status

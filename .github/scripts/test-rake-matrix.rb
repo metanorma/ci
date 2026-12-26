@@ -43,38 +43,97 @@ raise "Input must be passed through the environment" unless
 
 windows_missing_json = step.dig("env", "WINDOWS_UNAVAILABLE_RUBIES")
 windows_missing = JSON.parse(windows_missing_json)
-raise "Ruby 4.1 has no setup-ruby Windows build yet" unless
-  windows_missing.include?("4.1")
+raise "WINDOWS_UNAVAILABLE_RUBIES must be []: setup-ruby v1.351.0 ships 4.1.0 on Windows" unless
+  windows_missing.empty?
 
 windows_excludes = original.fetch("os").grep(/\Awindows-/).flat_map do |os|
   original.fetch("ruby").select { |r| windows_missing.include?(r["version"]) }
     .map { |ruby| { "os" => os, "ruby" => ruby } }
 end
-raise "Expected a Windows exclusion for Ruby 4.1" unless
-  windows_excludes.any? { |e| e.dig("ruby", "version") == "4.1" }
+
+# The committed matrix, plus the exclude list the workflow adds when a Ruby
+# has no Windows build (empty today, so the key is omitted).
+with_excludes = lambda do |matrix, excludes|
+  copy = matrix.merge({})
+  copy["exclude"] = excludes unless excludes.empty?
+  copy
+end
 
 Dir.mktmpdir("rake-matrix") do |dir|
+  shared = prepare.dig("jobs", "prepare", "steps").find do |item|
+    item["id"] == "shared"
+  end
+  raise "prepare-rake must fetch the shared files in a `shared` step" unless
+    shared
+
   # Exercise the workflow's actual shell with the committed matrix, offline.
+  # The curl stub speaks the fetch step's `curl -sSL -o DEST -w '%{http_code}'
+  # URL` shape and can serve a non-JSON CDN page for the first CURL_FAILURES
+  # calls to drive the retry/validation path.
   curl = File.join(dir, "curl")
-  File.write(curl, "#!/bin/sh\ncat \"$MATRIX_FIXTURE\"\n")
+  File.write(curl, <<~'SH')
+    #!/bin/sh
+    out=""
+    url=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -o) out="$2"; shift 2 ;;
+        -w) shift 2 ;;
+        -*) shift ;;
+        *) url="$1"; shift ;;
+      esac
+    done
+    case "$url" in
+      *ruby-matrix.json) src="$MATRIX_FIXTURE" ;;
+      *config.json) src="$CONFIG_FIXTURE" ;;
+      *) src="$MATRIX_FIXTURE" ;;
+    esac
+    if [ -n "$CURL_FAILURES" ]; then
+      n=$(cat "$CURL_COUNT_FILE" 2>/dev/null || echo 0)
+      n=$((n + 1))
+      echo "$n" > "$CURL_COUNT_FILE"
+      if [ "$n" -le "$CURL_FAILURES" ]; then
+        printf '<?xml version="1.0"?><Error><Code>SlowDown</Code>%0400d\n' 0 > "$out"
+        printf '200'
+        exit 0
+      fi
+    fi
+    cat "$src" > "$out"
+    printf '200'
+  SH
   File.chmod(0o755, curl)
+  # Retries back off with `sleep 2`; a no-op sleep keeps the test fast.
+  File.write(File.join(dir, "sleep"), "#!/bin/sh\nexit 0\n")
+  File.chmod(0o755, File.join(dir, "sleep"))
+  shared_env = {
+    "PATH" => "#{dir}:#{ENV.fetch('PATH')}",
+    "MATRIX_FIXTURE" => File.join(workflows, "ruby-matrix.json"),
+    "CONFIG_FIXTURE" => File.join(workflows, "config.json"),
+    "RUNNER_TEMP" => dir,
+  }
+  fetch_shared = lambda do |env|
+    log, status = Open3.capture2e(shared_env.merge(env), "bash", "-e",
+                                  "-o", "pipefail", "-c",
+                                  shared.fetch("run"))
+    raise "Shared fetch failed: #{log}" unless status.success?
+  end
+  fetch_shared.call({})
+
   ["", "macos-15-intel", "macos-latest"].each do |runner|
     output = File.join(dir, "output")
     File.write(output, "")
-    env = {
-      "PATH" => "#{dir}:#{ENV.fetch('PATH')}",
-      "MATRIX_FIXTURE" => File.join(workflows, "ruby-matrix.json"),
+    env = shared_env.merge(
       "MACOS_RUNNER" => runner,
       "WINDOWS_UNAVAILABLE_RUBIES" => windows_missing_json,
       "REQUIRED_RUBIES" => "[]",
       "GITHUB_OUTPUT" => output,
-    }
+    )
     log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c",
                                   step.fetch("run"))
     raise "Matrix preparation failed: #{log}" unless status.success?
 
     matrix = JSON.parse(File.read(output).delete_prefix("value="))
-    expected = original.merge("exclude" => windows_excludes)
+    expected = with_excludes.call(original, windows_excludes)
     unless runner.empty?
       expected["include"] = [{ "os" => "macos-latest", "runner" => runner }]
     end
@@ -84,19 +143,40 @@ Dir.mktmpdir("rake-matrix") do |dir|
     puts "PASS: #{runner.empty? ? 'default matrix unchanged' : runner}"
   end
 
+  # A Ruby without a Windows build is still excluded: drive the mechanism
+  # through the env override even though the committed list is empty.
+  output = File.join(dir, "output-exclude")
+  File.write(output, "")
+  env = shared_env.merge(
+    "MACOS_RUNNER" => "",
+    "WINDOWS_UNAVAILABLE_RUBIES" => '["4.1"]',
+    "REQUIRED_RUBIES" => "[]",
+    "GITHUB_OUTPUT" => output,
+  )
+  log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c",
+                                step.fetch("run"))
+  raise "Windows-exclusion matrix failed: #{log}" unless status.success?
+
+  matrix = JSON.parse(File.read(output).delete_prefix("value="))
+  exclude = matrix.fetch("exclude")
+  raise "Windows 4.1 must be excluded when it is unavailable" unless
+    exclude.any? do |e|
+      e["os"].start_with?("windows-") && e.dig("ruby", "version") == "4.1"
+    end
+
+  puts "PASS: a Windows-unavailable Ruby is excluded from the Windows legs"
+
   # required-rubies promotes the caller-named Ruby out of the experimental
   # lane (continue-on-error) without moving the shared matrix for anyone
-  # else; the Windows skip still matches on the version, not the flag.
+  # else.
   output = File.join(dir, "output-required")
   File.write(output, "")
-  env = {
-    "PATH" => "#{dir}:#{ENV.fetch('PATH')}",
-    "MATRIX_FIXTURE" => File.join(workflows, "ruby-matrix.json"),
+  env = shared_env.merge(
     "MACOS_RUNNER" => "",
     "WINDOWS_UNAVAILABLE_RUBIES" => windows_missing_json,
     "REQUIRED_RUBIES" => '["4.1"]',
     "GITHUB_OUTPUT" => output,
-  }
+  )
   log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c",
                                 step.fetch("run"))
   raise "Required-rubies matrix failed: #{log}" unless status.success?
@@ -109,43 +189,47 @@ Dir.mktmpdir("rake-matrix") do |dir|
     promoted.select { |r| windows_missing.include?(r["version"]) }
       .map { |ruby| { "os" => os, "ruby" => ruby } }
   end
-  expected = original.merge("ruby" => promoted,
-                            "exclude" => required_excludes)
+  expected = with_excludes.call(original.merge("ruby" => promoted),
+                                required_excludes)
   raise "Unexpected required-rubies matrix: #{matrix}" unless matrix == expected
   raise "4.1 must be a required leg" unless
     matrix.fetch("ruby").any? do |r|
       r["version"] == "4.1" && r["experimental"] == false
     end
-  raise "Windows 4.1 must stay excluded" unless
-    required_excludes.any? { |e| e.dig("ruby", "version") == "4.1" }
 
-  puts "PASS: required-rubies promotes 4.1 and keeps the Windows skip"
+  puts "PASS: required-rubies promotes 4.1"
 
   # monorepo-per-gem-rake.yml builds its matrices by its own code path.
   monorepo = YAML.load_file(File.join(workflows, "monorepo-per-gem-rake.yml"))
   steps = monorepo.dig("jobs", "prepare", "steps")
+  mono_shared = steps.find { |item| item["id"] == "shared" }
+  raise "monorepo-per-gem-rake must fetch the shared files in a `shared` step" unless
+    mono_shared
+
   ruby_step = steps.find { |item| item["id"] == "ruby_matrix" }
   combined_step = steps.find { |item| item["id"] == "combined_matrix" }
   raise "Monorepo must skip the same Windows Rubies as prepare-rake" unless
     ruby_step.dig("env", "WINDOWS_UNAVAILABLE_RUBIES") == windows_missing_json
 
+  log, status = Open3.capture2e(shared_env, "bash", "-e", "-o", "pipefail",
+                                "-c", mono_shared.fetch("run"))
+  raise "Monorepo shared fetch failed: #{log}" unless status.success?
+
   output = File.join(dir, "monorepo-output")
   File.write(output, "")
-  env = {
-    "PATH" => "#{dir}:#{ENV.fetch('PATH')}",
-    "MATRIX_FIXTURE" => File.join(workflows, "ruby-matrix.json"),
+  env = shared_env.merge(
     "WINDOWS_UNAVAILABLE_RUBIES" => windows_missing_json,
     "GITHUB_OUTPUT" => output,
-  }
+  )
   log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c",
                                 ruby_step.fetch("run"))
   raise "Monorepo ruby matrix failed: #{log}" unless status.success?
 
   ruby_value = File.read(output).strip.delete_prefix("value=")
   raise "Unexpected monorepo ruby matrix: #{ruby_value}" unless
-    JSON.parse(ruby_value) == original.merge("exclude" => windows_excludes)
+    JSON.parse(ruby_value) == with_excludes.call(original, windows_excludes)
 
-  puts "PASS: monorepo ruby matrix excludes Windows Rubies"
+  puts "PASS: monorepo ruby matrix matches prepare-rake"
 
   gems = %w[alpha beta]
   File.write(output, "")
@@ -168,10 +252,48 @@ Dir.mktmpdir("rake-matrix") do |dir|
   end
   raise "Unexpected monorepo combined matrix: #{include}" unless
     include == expected
-  raise "Combined matrix still schedules Windows Ruby 4.1" if
+  raise "Combined matrix must schedule Windows Ruby 4.1" unless
     include.any? do |e|
       e["os"].start_with?("windows-") && e.dig("ruby", "version") == "4.1"
     end
 
-  puts "PASS: monorepo combined matrix skips Windows Rubies"
+  puts "PASS: monorepo combined matrix schedules Windows Ruby 4.1"
+
+  # A bad CDN body on the first fetches is retried until valid JSON arrives
+  # (ci#612/#613): two warnings, then the real matrix on attempt 3.
+  counter = File.join(dir, "curl-count-retry")
+  File.write(counter, "0")
+  retry_env = shared_env.merge(
+    "CURL_FAILURES" => "2",
+    "CURL_COUNT_FILE" => counter,
+  )
+  File.write(File.join(dir, "ruby-matrix.json"), "")
+  log, status = Open3.capture2e(retry_env, "bash", "-e", "-o", "pipefail",
+                                "-c", shared.fetch("run"))
+  raise "Retried fetch failed: #{log}" unless status.success?
+  raise "Retried fetch did not recover the matrix" unless
+    File.read(File.join(dir, "ruby-matrix.json")) ==
+      File.read(File.join(workflows, "ruby-matrix.json"))
+  raise "Retry should warn once per bad attempt: #{log}" unless
+    log.scan("::warning::").length == 2
+
+  puts "PASS: non-JSON responses are retried until the matrix arrives"
+
+  # A persistently bad body fails the step after 5 attempts with the body
+  # and the URL shown.
+  counter = File.join(dir, "curl-count-fail")
+  File.write(counter, "0")
+  log, status = Open3.capture2e(
+    shared_env.merge("CURL_FAILURES" => "99", "CURL_COUNT_FILE" => counter),
+    "bash", "-e", "-o", "pipefail", "-c", shared.fetch("run"),
+  )
+  raise "Persistent bad body must fail the step" if status.success?
+  raise "Failure must name the URL: #{log}" unless
+    log.include?("raw.githubusercontent.com/metanorma/ci/main/.github/workflows/ruby-matrix.json")
+  raise "Failure must show the body: #{log}" unless
+    log.include?("<Error><Code>SlowDown</Code>")
+  raise "Fetch must stop after 5 attempts: #{log}" unless
+    File.read(counter).to_i == 5
+
+  puts "PASS: a persistent non-JSON body fails loudly after 5 attempts"
 end
