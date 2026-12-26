@@ -1,0 +1,70 @@
+name: html-parity
+
+# Old (isodoc) against new (document) HTML for every flavor and taste (ci#507).
+# The same script runs locally: scripts/html_parity_run.sh FLAVOR WORK_DIR.
+# A red flavor means it is not signed off. Do not make these checks required.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/html-parity.yml
+      - scripts/html_parity*
+      - scripts/html_content.py
+      - scripts/html_parity_locks/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      flavors: ${{ steps.flavors.outputs.flavors }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: flavors
+        run: echo "flavors=$(jq -c '[.flavors | to_entries[] | select(.value.not_run | not) | .key]' scripts/html_parity_flavors.json)" >> "$GITHUB_OUTPUT"
+
+  parity:
+    name: ${{ matrix.flavor }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: ${{ fromJSON(needs.plan.outputs.flavors) }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - name: Render both engines and compare
+        run: scripts/html_parity_run.sh "${{ matrix.flavor }}" "$RUNNER_TEMP/parity"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: html-parity-${{ matrix.flavor }}
+          path: |
+            ${{ runner.temp }}/parity/result.txt
+            ${{ runner.temp }}/parity/signoff/
+            ${{ runner.temp }}/parity/isodoc/
+            ${{ runner.temp }}/parity/document/
+            ${{ runner.temp }}/parity/*.log
+            ${{ runner.temp }}/parity/new/Gemfile.lock
+
+  summary:
+    name: HTML parity summary
+    needs: [plan, parity]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: html-parity-*
+          path: results
+      - name: Table of every flavor
+        shell: bash
+        run: python3 -B scripts/html_parity_report.py results | tee -a "$GITHUB_STEP_SUMMARY"
