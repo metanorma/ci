@@ -25,6 +25,9 @@ jobs:
       cancel-in-progress: true
 
     continue-on-error: ${{ matrix.ruby.experimental }}
+    # mswin-4.1 legs force the ruby platform (see generic-rake.yml).
+    env:
+      BUNDLE_FORCE_RUBY_PLATFORM: ${{ matrix.ruby.version == 'mswin-4.1' && 'true' || '' }}
     strategy:
       fail-fast: false
       max-parallel: 6

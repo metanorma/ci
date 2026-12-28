@@ -112,6 +112,15 @@ jobs:
 
     needs: prepare
 
+    # `mswin-4.1` is the Windows-only MSVC build of Ruby 4.1 (setup-ruby
+    # v1.351.0+). No ucrt platform gems match the mswin ABI, so Bundler
+    # resolves the ruby-platform gems and builds dependencies from source:
+    # BUNDLE_FORCE_RUBY_PLATFORM forces that before setup-ruby's
+    # bundler-cache runs. Empty on every other leg (Bundler reads "" as
+    # false).
+    env:
+      BUNDLE_FORCE_RUBY_PLATFORM: ${{ matrix.ruby.version == 'mswin-4.1' && 'true' || '' }}
+
     concurrency:
       group: '${{ github.workflow }}-${{ matrix.os }}-${{ matrix.ruby.version }}-${{ github.head_ref || github.ref_name }}'
       cancel-in-progress: true

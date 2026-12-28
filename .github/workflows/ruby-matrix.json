@@ -17,6 +17,12 @@
       "rubygems": "latest",
       "bundler": "default",
       "experimental": false
+    },
+    {
+      "version": "mswin-4.1",
+      "rubygems": "default",
+      "bundler": "default",
+      "experimental": true
     }
   ],
   "os": [

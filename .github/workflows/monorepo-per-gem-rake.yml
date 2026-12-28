@@ -131,9 +131,16 @@ jobs:
       run: |
         value="$(jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" '
           [.os[] | select(startswith("windows-"))] as $windows |
+          [.os[] | select(startswith("windows-") | not)] as $nonwindows |
           [.ruby[] | select(.version as $v | $missing | index($v))] as $rubies |
+          # `mswin-*` rows are the Windows-only MSVC builds: setup-ruby
+          # refuses mswin on any runner that is not Windows.
+          [.ruby[] | select(.version | startswith("mswin-"))] as $mswin |
           [$windows[] as $os | $rubies[] | {os: $os, ruby: .}] as $skip |
-          if ($skip | length) > 0 then .exclude = ((.exclude // []) + $skip) else . end
+          [$nonwindows[] as $os | $mswin[] | {os: $os, ruby: .}] as $mswin_skip |
+          if (($skip + $mswin_skip) | length) > 0
+          then .exclude = ((.exclude // []) + $skip + $mswin_skip)
+          else . end
         ' "$RUNNER_TEMP/ruby-matrix.json")"
         echo "value=$(echo ${value} | tr '\n' ' ')" >> $GITHUB_OUTPUT
 
@@ -196,6 +203,13 @@ jobs:
       group: '${{ github.workflow }}-${{ matrix.os }}-${{ matrix.ruby.version }}-${{ github.head_ref || github.ref_name }}'
       cancel-in-progress: true
     continue-on-error: ${{ matrix.ruby.experimental }}
+    # `mswin-4.1` is the Windows-only MSVC build of Ruby 4.1 (setup-ruby
+    # v1.351.0+). No ucrt platform gems match the mswin ABI, so Bundler
+    # resolves the ruby-platform gems and builds dependencies from source:
+    # BUNDLE_FORCE_RUBY_PLATFORM forces that. Empty on every other leg
+    # (Bundler reads "" as false).
+    env:
+      BUNDLE_FORCE_RUBY_PLATFORM: ${{ matrix.ruby.version == 'mswin-4.1' && 'true' || '' }}
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -229,6 +243,9 @@ jobs:
       group: '${{ github.workflow }}-${{ matrix.gem }}-${{ matrix.os }}-${{ matrix.ruby.version }}-${{ github.head_ref || github.ref_name }}'
       cancel-in-progress: true
     continue-on-error: ${{ matrix.ruby.experimental }}
+    # See rake-traditional above: mswin-4.1 legs force the ruby platform.
+    env:
+      BUNDLE_FORCE_RUBY_PLATFORM: ${{ matrix.ruby.version == 'mswin-4.1' && 'true' || '' }}
     strategy:
       fail-fast: false
       max-parallel: 6
