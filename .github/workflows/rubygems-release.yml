@@ -11,6 +11,15 @@ on:
           Pass 'skip' to skip version bump and release the current gemspec version.
         required: true
         type: string
+      ruby_version:
+        description: |
+          Ruby minor version for the preflight and publish legs' toolchain
+          (default 3.3). A gem whose gemspec requires a newer Ruby passes its
+          floor here (e.g. glossarist >= 3.4.0); the release runner only needs
+          a Ruby that satisfies the gemspec it builds.
+        required: false
+        type: string
+        default: '3.3'
       gated:
         description: |
           DEPRECATED — IGNORED. Kept as a no-op input for backward compatibility
@@ -156,7 +165,7 @@ jobs:
 
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.3'
+          ruby-version: ${{ inputs.ruby_version }}
           bundler-cache: false
 
       - name: Fresh bundle resolve (catches what would otherwise fail at layer 7)
@@ -288,7 +297,7 @@ jobs:
 
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.3'
+          ruby-version: ${{ inputs.ruby_version }}
           bundler-cache: false
 
       - if: ${{ inputs.post_install != '' }}
