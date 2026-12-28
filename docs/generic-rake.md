@@ -75,6 +75,27 @@ experimental flags, and cascade behavior are unchanged. Job names still use the
 shared matrix OS label (currently `macos-latest`), preserving required-check names.
 Omit the input or set it to `''` to restore the shared default.
 
+### Windows Ruby 4.1 (`mswin-4.1`)
+
+Ruby 4.1 has no RubyInstaller ucrt build yet, so plain `4.1` stays out of the
+Windows legs (`WINDOWS_UNAVAILABLE_RUBIES` in
+[prepare-rake.yml](../.github/workflows/prepare-rake.yml)). Windows Ruby 4.1 is
+covered instead by the `mswin-4.1` row in
+[ruby-matrix.json](../.github/workflows/ruby-matrix.json): the MSVC build,
+available in ruby/setup-ruby v1.351.0+, marked `experimental: true` until the
+ucrt build ships. The matrix jq restricts `mswin-*` rows to the Windows legs
+(setup-ruby refuses mswin on any other runner).
+
+No ucrt platform gems match the mswin ABI, so Bundler must resolve the
+ruby-platform gems and build dependencies from source: the shared workflows set
+`BUNDLE_FORCE_RUBY_PLATFORM: ${{ matrix.ruby.version == 'mswin-4.1' && 'true' || '' }}`
+at job level, before setup-ruby's bundler-cache runs.
+
+When the RubyInstaller ucrt build becomes available, drop `4.1` from
+`WINDOWS_UNAVAILABLE_RUBIES` and retire the `mswin-4.1` row. A consumer whose gem
+cannot build a native dependency under MSVC keeps an explicit `mswin-4.1`
+exclusion, documented in that repository's workflow.
+
 ## Least-privilege caller (cascade off)
 
 One reusable. One concern. Extended via the `cascade` input — no sibling reusable.

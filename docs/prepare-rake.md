@@ -24,3 +24,13 @@ for `runs-on`, as `generic-rake.yml` does.
 | `matrix` | JSON string for `job.strategy.matrix` (Ruby versions × OSes). |
 | `default-ruby-version` | Default Ruby version from [config.json](../.github/workflows/config.json). |
 | `public` | `"true"` if the repository is public. |
+
+## Matrix rows
+
+`ruby-matrix.json` lists the Ruby versions; the `matrix` output is its
+Ruby × OS product with two exclusions:
+
+- a version listed in `WINDOWS_UNAVAILABLE_RUBIES` (currently `4.1`, no
+  RubyInstaller ucrt build) is excluded from the Windows legs;
+- an `mswin-*` row (the Windows-only MSVC build, e.g. `mswin-4.1`) is
+  excluded from every non-Windows OS.

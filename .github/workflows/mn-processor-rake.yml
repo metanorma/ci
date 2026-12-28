@@ -36,6 +36,9 @@ jobs:
       cancel-in-progress: true
 
     continue-on-error: ${{ matrix.ruby.experimental }}
+    # mswin-4.1 legs force the ruby platform (see generic-rake.yml).
+    env:
+      BUNDLE_FORCE_RUBY_PLATFORM: ${{ matrix.ruby.version == 'mswin-4.1' && 'true' || '' }}
     strategy:
       fail-fast: false
       max-parallel: 10
@@ -121,7 +124,15 @@ jobs:
               exit 0
             fi
           fi
-          echo "matrix=$(jq -s add ${{ inputs.templates-matrix-json-file }} ruby-matrix.json | tr '\n' ' ')" >> $GITHUB_OUTPUT
+          # mswin-4.1 is the Windows-only MSVC build of Ruby 4.1: never
+          # schedule it on the non-Windows template legs (see prepare-rake.yml).
+          echo "matrix=$(jq -s '
+            add |
+            [.os[] | select(startswith("windows-") | not)] as $nonwindows |
+            [.ruby[] | select(.version | startswith("mswin-"))] as $mswin |
+            [$nonwindows[] as $os | $mswin[] | {os: $os, ruby: .}] as $skip |
+            if ($skip | length) > 0 then .exclude = ((.exclude // []) + $skip) else . end
+          ' ${{ inputs.templates-matrix-json-file }} ruby-matrix.json | tr '\n' ' ')" >> $GITHUB_OUTPUT
 
   test-templates:
     name: Test template ${{ matrix.type }}-${{ matrix.doctype }}-${{ matrix.ruby.version }}-${{ matrix.os }}
@@ -137,6 +148,9 @@ jobs:
       cancel-in-progress: true
 
     continue-on-error: ${{ matrix.experimental || matrix.ruby.experimental }}
+    # mswin-4.1 legs force the ruby platform (see generic-rake.yml).
+    env:
+      BUNDLE_FORCE_RUBY_PLATFORM: ${{ matrix.ruby.version == 'mswin-4.1' && 'true' || '' }}
     strategy:
       max-parallel: 10
       fail-fast: false

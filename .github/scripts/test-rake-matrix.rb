@@ -51,8 +51,19 @@ windows_excludes = original.fetch("os").grep(/\Awindows-/).flat_map do |os|
     .map { |ruby| { "os" => os, "ruby" => ruby } }
 end
 
+# `mswin-<version>` rows are the Windows-only MSVC builds (setup-ruby
+# refuses mswin on any other runner): every non-Windows OS excludes them.
+mswin_excludes = original.fetch("os").grep_v(/\Awindows-/).flat_map do |os|
+  original.fetch("ruby").select { |r| r["version"].start_with?("mswin-") }
+    .map { |ruby| { "os" => os, "ruby" => ruby } }
+end
+raise "ruby-matrix.json must carry an experimental mswin-4.1 row" unless
+  original.fetch("ruby").any? do |r|
+    r["version"] == "mswin-4.1" && r["experimental"] == true
+  end
+
 # The committed matrix, plus the exclude list the workflow adds when a Ruby
-# has no Windows build (empty today, so the key is omitted).
+# has no Windows build or is a Windows-only mswin build.
 with_excludes = lambda do |matrix, excludes|
   copy = matrix.merge({})
   copy["exclude"] = excludes unless excludes.empty?
@@ -133,14 +144,29 @@ Dir.mktmpdir("rake-matrix") do |dir|
     raise "Matrix preparation failed: #{log}" unless status.success?
 
     matrix = JSON.parse(File.read(output).delete_prefix("value="))
-    expected = with_excludes.call(original, windows_excludes)
+    expected = with_excludes.call(original, windows_excludes + mswin_excludes)
     unless runner.empty?
       expected["include"] = [{ "os" => "macos-latest", "runner" => runner }]
     end
     raise "Unexpected matrix for #{runner.inspect}: #{matrix}" unless
       matrix == expected
 
-    puts "PASS: #{runner.empty? ? 'default matrix unchanged' : runner}"
+    if runner.empty?
+      # mswin-4.1 is the Windows-only MSVC build: it must keep its Windows
+      # leg and be excluded everywhere else.
+      mswin_excluded = matrix.fetch("exclude").select do |e|
+        e.dig("ruby", "version") == "mswin-4.1"
+      end
+      raise "mswin-4.1 must be excluded from every non-Windows OS" unless
+        mswin_excluded.map { |e| e["os"] }.sort ==
+          original.fetch("os").grep_v(/\Awindows-/).sort
+      raise "mswin-4.1 must keep its Windows leg" if
+        mswin_excluded.any? { |e| e["os"].start_with?("windows-") }
+
+      puts "PASS: mswin-4.1 runs on Windows only"
+    end
+
+    puts "PASS: #{runner.empty? ? 'default matrix' : runner}"
   end
 
   # The exclusion follows the env list whatever the committed value is:
@@ -194,11 +220,17 @@ Dir.mktmpdir("rake-matrix") do |dir|
       .map { |ruby| { "os" => os, "ruby" => ruby } }
   end
   expected = with_excludes.call(original.merge("ruby" => promoted),
-                                required_excludes)
+                                required_excludes + mswin_excludes)
   raise "Unexpected required-rubies matrix: #{matrix}" unless matrix == expected
   raise "4.1 must be a required leg" unless
     matrix.fetch("ruby").any? do |r|
       r["version"] == "4.1" && r["experimental"] == false
+    end
+  # `required-rubies` names Ruby versions: the `mswin-4.1` row is a
+  # separate Windows-only build and stays experimental.
+  raise "required-rubies must not promote mswin-4.1" unless
+    matrix.fetch("ruby").any? do |r|
+      r["version"] == "mswin-4.1" && r["experimental"] == true
     end
 
   puts "PASS: required-rubies promotes 4.1"
@@ -231,7 +263,7 @@ Dir.mktmpdir("rake-matrix") do |dir|
 
   ruby_value = File.read(output).strip.delete_prefix("value=")
   raise "Unexpected monorepo ruby matrix: #{ruby_value}" unless
-    JSON.parse(ruby_value) == with_excludes.call(original, windows_excludes)
+    JSON.parse(ruby_value) == with_excludes.call(original, windows_excludes + mswin_excludes)
 
   puts "PASS: monorepo ruby matrix matches prepare-rake"
 
@@ -249,6 +281,7 @@ Dir.mktmpdir("rake-matrix") do |dir|
     original.fetch("ruby").flat_map do |ruby|
       original.fetch("os").filter_map do |os|
         next if windows_excludes.include?({ "os" => os, "ruby" => ruby })
+        next if mswin_excludes.include?({ "os" => os, "ruby" => ruby })
 
         { "gem" => gem, "ruby" => ruby, "os" => os }
       end
@@ -261,8 +294,37 @@ Dir.mktmpdir("rake-matrix") do |dir|
   end
   raise "Combined matrix Windows Ruby 4.1 must follow WINDOWS_UNAVAILABLE_RUBIES" unless
     windows_41 == !windows_missing.include?("4.1")
+  mswin_combined = include.select do |e|
+    e.dig("ruby", "version") == "mswin-4.1"
+  end
+  raise "Combined matrix must keep mswin-4.1 on Windows only" unless
+    mswin_combined.any? && mswin_combined.all? { |e| e["os"].start_with?("windows-") }
 
   puts "PASS: monorepo combined matrix follows the Windows-unavailable list"
+
+  # Every job that runs the shared matrix must force the ruby platform for
+  # the mswin-4.1 legs before setup-ruby's bundler-cache runs: no ucrt
+  # platform gems match the MSVC ABI, so dependencies build from source.
+  mswin_env = "${{ matrix.ruby.version == 'mswin-4.1' && 'true' || '' }}"
+  mswin_jobs = {
+    "generic-rake.yml" => %w[rake],
+    "monorepo-rake.yml" => %w[rake],
+    "xml2rfc-rake.yml" => %w[rake],
+    "libreoffice-rake.yml" => %w[rake],
+    "graphviz-rake.yml" => %w[rake],
+    "mn-processor-rake.yml" => %w[rake test-templates],
+    "monorepo-per-gem-rake.yml" => %w[rake-traditional rake-monorepo],
+  }
+  mswin_jobs.each do |file, job_names|
+    workflow = YAML.load_file(File.join(workflows, file))
+    job_names.each do |job_name|
+      env = workflow.dig("jobs", job_name, "env", "BUNDLE_FORCE_RUBY_PLATFORM")
+      raise "#{file} #{job_name}: mswin-4.1 legs need BUNDLE_FORCE_RUBY_PLATFORM" unless
+        env == mswin_env
+    end
+  end
+
+  puts "PASS: shared-matrix jobs force the ruby platform for mswin-4.1"
 
   # A bad CDN body on the first fetches is retried until valid JSON arrives
   # (ci#612/#613): two warnings, then the real matrix on attempt 3.
