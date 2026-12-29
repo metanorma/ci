@@ -28,6 +28,7 @@ jobs:
 |-------|----------|---------|-------------|
 | `macos-runner` | no | `''` | Override the macOS runner label, e.g. `macos-15-intel`. Empty keeps the shared matrix default. Check names remain unchanged. |
 | `required-rubies` | no | `'[]'` | JSON array of Ruby versions the caller requires, e.g. `'["4.1"]'`. Those legs lose the shared `experimental: true` flag (`continue-on-error`) and a failure fails the matrix. Empty keeps the shared flags. |
+| `excluded-rubies` | no | `'[]'` | JSON array of Ruby versions to drop from this caller's matrix on every OS, e.g. `'["mswin-4.1"]'`. The named rows vanish from the matrix before the OS cross product. Empty keeps the shared matrix. |
 | `cascade` | no | `true` | When true, fire `tests-passed` / `do-release` repository_dispatch after the matrix. When false, skip the cascade job so callers can declare `permissions: contents: read` |
 | `tests-passed-event` | no | `tests-passed` | Event name dispatched after tests pass (only when `cascade: true`) |
 | `release-event` | no | `do-release` | Event name dispatched when tests pass on a tag ref (only when `cascade: true`) |
@@ -95,6 +96,29 @@ When the RubyInstaller ucrt build becomes available, drop `4.1` from
 `WINDOWS_UNAVAILABLE_RUBIES` and retire the `mswin-4.1` row. A consumer whose gem
 cannot build a native dependency under MSVC keeps an explicit `mswin-4.1`
 exclusion, documented in that repository's workflow.
+
+### Excluding a Ruby version (`excluded-rubies`)
+
+A repository that cannot install its bundle on a shared Ruby row opts out
+with `excluded-rubies` (a JSON array of Ruby versions to drop from every OS
+leg). For example, when native dependencies do not build under MSVC
+(nokogiri / parsanol / sqlite3):
+
+```yaml
+jobs:
+  rake:
+    uses: metanorma/ci/.github/workflows/generic-rake.yml@main
+    with:
+      # nokogiri 1.20.0 native build fails under MSVC (libiconv configure error)
+      excluded-rubies: '["mswin-4.1"]'
+```
+
+The named rows vanish from the matrix before the OS cross product, so no
+leg is scheduled for them on any OS. Omit the input or leave it at `'[]'`
+to keep the shared matrix unchanged. The sibling rake templates
+(`graphviz-rake.yml`, `libreoffice-rake.yml`, `xml2rfc-rake.yml`,
+`monorepo-rake.yml`, `monorepo-per-gem-rake.yml`, `mn-processor-rake.yml`)
+expose the same input.
 
 ## Least-privilege caller (cascade off)
 

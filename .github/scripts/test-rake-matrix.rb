@@ -21,6 +21,9 @@ original = JSON.parse(File.read(File.join(workflows, "ruby-matrix.json")))
   required = inputs.fetch("required-rubies")
   raise "required-rubies must be an optional string defaulting to []" unless
     required.values_at("type", "required", "default") == ["string", false, "[]"]
+  excluded = inputs.fetch("excluded-rubies")
+  raise "excluded-rubies must be an optional string defaulting to []" unless
+    excluded.values_at("type", "required", "default") == ["string", false, "[]"]
 end
 
 jobs = generic.fetch("jobs")
@@ -29,6 +32,9 @@ raise "Caller must forward the override" unless
 raise "Caller must forward required-rubies" unless
   jobs.dig("prepare", "with",
            "required-rubies") == "${{ inputs.required-rubies }}"
+raise "Caller must forward excluded-rubies" unless
+  jobs.dig("prepare", "with",
+           "excluded-rubies") == "${{ inputs.excluded-rubies }}"
 raise "Runner override must control scheduling" unless
   jobs.dig("rake", "runs-on") == "${{ matrix.runner || matrix.os }}"
 raise "Required check names must stay stable" unless
@@ -40,6 +46,8 @@ step = prepare.dig("jobs", "prepare", "steps").find do |item|
 end
 raise "Input must be passed through the environment" unless
   step.dig("env", "MACOS_RUNNER") == "${{ inputs.macos-runner }}"
+raise "excluded-rubies must be passed through the environment" unless
+  step.dig("env", "EXCLUDED_RUBIES") == "${{ inputs.excluded-rubies }}"
 
 windows_missing_json = step.dig("env", "WINDOWS_UNAVAILABLE_RUBIES")
 windows_missing = JSON.parse(windows_missing_json)
@@ -235,6 +243,64 @@ Dir.mktmpdir("rake-matrix") do |dir|
 
   puts "PASS: required-rubies promotes 4.1"
 
+  # excluded-rubies drops the named Ruby rows from the matrix before the OS
+  # cross product: a repository whose native dependencies do not build under
+  # MSVC opts out of the Windows-only mswin-4.1 row entirely.
+  output = File.join(dir, "output-excluded")
+  File.write(output, "")
+  env = shared_env.merge(
+    "MACOS_RUNNER" => "",
+    "WINDOWS_UNAVAILABLE_RUBIES" => windows_missing_json,
+    "REQUIRED_RUBIES" => "[]",
+    "EXCLUDED_RUBIES" => '["mswin-4.1"]',
+    "GITHUB_OUTPUT" => output,
+  )
+  log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c",
+                                step.fetch("run"))
+  raise "Excluded-rubies matrix failed: #{log}" unless status.success?
+
+  matrix = JSON.parse(File.read(output).delete_prefix("value="))
+  raise "excluded-rubies must drop mswin-4.1 from .ruby" if
+    matrix.fetch("ruby").any? { |r| r["version"].start_with?("mswin-") }
+  remaining = original.fetch("ruby").reject { |r| r["version"] == "mswin-4.1" }
+  expected = with_excludes.call(
+    original.merge("ruby" => remaining),
+    original.fetch("os").grep(/\Awindows-/).flat_map do |os|
+      remaining.select { |r| windows_missing.include?(r["version"]) }
+        .map { |ruby| { "os" => os, "ruby" => ruby } }
+    end,
+  )
+  raise "Unexpected excluded-rubies matrix: #{matrix}" unless matrix == expected
+  raise "excluded-rubies must leave no mswin exclude rows" if
+    matrix.fetch("exclude", []).any? do |e|
+      e.dig("ruby", "version") == "mswin-4.1"
+    end
+
+  puts "PASS: excluded-rubies drops mswin-4.1 from every OS"
+
+  # Excluding an ordinary Ruby drops its rows on every OS (and the
+  # Windows-unavailable exclude entries that named it).
+  output = File.join(dir, "output-excluded-40")
+  File.write(output, "")
+  env = shared_env.merge(
+    "MACOS_RUNNER" => "",
+    "WINDOWS_UNAVAILABLE_RUBIES" => windows_missing_json,
+    "REQUIRED_RUBIES" => "[]",
+    "EXCLUDED_RUBIES" => '["4.0"]',
+    "GITHUB_OUTPUT" => output,
+  )
+  log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c",
+                                step.fetch("run"))
+  raise "Excluded-rubies 4.0 matrix failed: #{log}" unless status.success?
+
+  matrix = JSON.parse(File.read(output).delete_prefix("value="))
+  raise "excluded-rubies must drop 4.0 from .ruby" if
+    matrix.fetch("ruby").any? { |r| r["version"] == "4.0" }
+  raise "excluded-rubies must not leave a 4.0 exclude entry" if
+    matrix.fetch("exclude", []).any? { |e| e.dig("ruby", "version") == "4.0" }
+
+  puts "PASS: excluded-rubies drops an ordinary Ruby from every OS"
+
   # monorepo-per-gem-rake.yml builds its matrices by its own code path.
   monorepo = YAML.load_file(File.join(workflows, "monorepo-per-gem-rake.yml"))
   steps = monorepo.dig("jobs", "prepare", "steps")
@@ -246,6 +312,12 @@ Dir.mktmpdir("rake-matrix") do |dir|
   combined_step = steps.find { |item| item["id"] == "combined_matrix" }
   raise "Monorepo must skip the same Windows Rubies as prepare-rake" unless
     ruby_step.dig("env", "WINDOWS_UNAVAILABLE_RUBIES") == windows_missing_json
+  mono_call = monorepo.fetch("on", monorepo[true]).fetch("workflow_call")
+  mono_excluded = mono_call.fetch("inputs").fetch("excluded-rubies")
+  raise "monorepo-per-gem-rake: excluded-rubies must be an optional string defaulting to []" unless
+    mono_excluded.values_at("type", "required", "default") == ["string", false, "[]"]
+  raise "Monorepo must pass excluded-rubies through the environment" unless
+    ruby_step.dig("env", "EXCLUDED_RUBIES") == "${{ inputs.excluded-rubies }}"
 
   log, status = Open3.capture2e(shared_env, "bash", "-e", "-o", "pipefail",
                                 "-c", mono_shared.fetch("run"))
@@ -301,6 +373,126 @@ Dir.mktmpdir("rake-matrix") do |dir|
     mswin_combined.any? && mswin_combined.all? { |e| e["os"].start_with?("windows-") }
 
   puts "PASS: monorepo combined matrix follows the Windows-unavailable list"
+
+  # excluded-rubies applies to monorepo-per-gem-rake's own jq path too.
+  output = File.join(dir, "monorepo-excluded-output")
+  File.write(output, "")
+  env = shared_env.merge(
+    "WINDOWS_UNAVAILABLE_RUBIES" => windows_missing_json,
+    "EXCLUDED_RUBIES" => '["mswin-4.1"]',
+    "GITHUB_OUTPUT" => output,
+  )
+  log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c",
+                                ruby_step.fetch("run"))
+  raise "Monorepo excluded ruby matrix failed: #{log}" unless status.success?
+
+  excluded_ruby_value = File.read(output).strip.delete_prefix("value=")
+  excluded_matrix = JSON.parse(excluded_ruby_value)
+  raise "Monorepo must drop excluded mswin-4.1 from .ruby" if
+    excluded_matrix.fetch("ruby").any? { |r| r["version"].start_with?("mswin-") }
+
+  File.write(output, "")
+  run = combined_step.fetch("run")
+    .gsub("${{ steps.ruby_matrix.outputs.value }}", excluded_ruby_value)
+    .gsub("${{ steps.gems_matrix.outputs.value }}", JSON.generate(gems))
+  log, status = Open3.capture2e(env, "bash", "-e", "-o", "pipefail", "-c", run)
+  raise "Monorepo excluded combined matrix failed: #{log}" unless status.success?
+
+  excluded_include = JSON.parse(File.read(output).strip.delete_prefix("value="))
+    .fetch("include")
+  raise "Monorepo combined matrix must drop excluded mswin-4.1" if
+    excluded_include.any? do |e|
+      e.dig("ruby", "version").to_s.start_with?("mswin-")
+    end
+
+  puts "PASS: monorepo-per-gem-rake drops excluded rubies"
+
+  # Every sibling rake template that delegates to prepare-rake exposes
+  # excluded-rubies and forwards it.
+  prepare_forwarders = %w[
+    graphviz-rake.yml libreoffice-rake.yml mn-processor-rake.yml
+    monorepo-rake.yml xml2rfc-rake.yml
+  ]
+  prepare_forwarders.each do |file|
+    workflow = YAML.load_file(File.join(workflows, file))
+    call = workflow.fetch("on", workflow[true]).fetch("workflow_call")
+    input = call.fetch("inputs").fetch("excluded-rubies")
+    raise "#{file}: excluded-rubies must be an optional string defaulting to []" unless
+      input.values_at("type", "required", "default") == ["string", false, "[]"]
+    raise "#{file}: must forward excluded-rubies to prepare-rake" unless
+      workflow.dig("jobs", "prepare", "with",
+                   "excluded-rubies") == "${{ inputs.excluded-rubies }}"
+  end
+
+  # mn-processor-rake builds its template/sample matrices in the
+  # build-matrices job from the raw shared file.
+  mn = YAML.load_file(File.join(workflows, "mn-processor-rake.yml"))
+  raise "mn-processor-rake must pass excluded-rubies to build-matrices" unless
+    mn.dig("jobs", "build-matrices", "env", "EXCLUDED_RUBIES") ==
+      "${{ inputs.excluded-rubies }}"
+  mn.dig("jobs", "build-matrices", "steps").each do |item|
+    next unless item["id"].to_s.start_with?("build-")
+
+    raise "mn-processor-rake #{item['id']} must apply excluded-rubies in jq" unless
+      item.fetch("run").include?("--argjson excluded")
+  end
+
+  puts "PASS: sibling rake templates expose and apply excluded-rubies"
+
+  # Drive mn-processor-rake's build-matrices jq: the raw template matrix
+  # drops excluded versions, the sample matrix picks the first remaining
+  # non-experimental Ruby.
+  mn_dir = File.join(dir, "mn-processor")
+  Dir.mkdir(mn_dir)
+  File.write(File.join(mn_dir, "ruby-matrix.json"),
+             File.read(File.join(workflows, "ruby-matrix.json")))
+  mn_step = ->(id) do
+    mn.dig("jobs", "build-matrices", "steps").find { |i| i["id"] == id }
+  end
+  templates_fixture = File.join(mn_dir, "templates-matrix-part.json")
+  File.write(templates_fixture,
+             JSON.generate({ "type" => ["iso"], "doctype" => ["article"] }))
+  mn_output = File.join(mn_dir, "templates-output")
+  File.write(mn_output, "")
+  templates_run = mn_step.call("build-templates-matrix").fetch("run")
+    .gsub("${{ inputs.templates-matrix-json-file }}", templates_fixture)
+  log, status = Open3.capture2e(
+    { "FLAVOR" => "cli", "EXCLUDED_RUBIES" => '["mswin-4.1"]',
+      "GITHUB_OUTPUT" => mn_output },
+    "bash", "-e", "-o", "pipefail", "-c", templates_run, chdir: mn_dir,
+  )
+  raise "mn-processor template matrix failed: #{log}" unless status.success?
+
+  templates_matrix = JSON.parse(File.read(mn_output).strip.delete_prefix("matrix="))
+  raise "mn-processor templates must drop excluded mswin-4.1" if
+    templates_matrix.fetch("ruby").any? do |r|
+      r["version"].start_with?("mswin-")
+    end
+  raise "mn-processor templates must leave no mswin exclude rows" if
+    templates_matrix.fetch("exclude", []).any? do |e|
+      e.dig("ruby", "version") == "mswin-4.1"
+    end
+
+  samples_fixture = File.join(mn_dir, "samples-matrix-part.json")
+  File.write(samples_fixture,
+             JSON.generate({ "flavor" => [{ "id" => "cli",
+                                            "experimental" => false }] }))
+  mn_output = File.join(mn_dir, "samples-output")
+  File.write(mn_output, "")
+  samples_run = mn_step.call("build-samples-matrix").fetch("run")
+    .gsub("${{ inputs.samples-matrix-json-file }}", samples_fixture)
+  log, status = Open3.capture2e(
+    { "FLAVOR" => "cli", "EXCLUDED_RUBIES" => '["3.4"]',
+      "GITHUB_OUTPUT" => mn_output },
+    "bash", "-e", "-o", "pipefail", "-c", samples_run, chdir: mn_dir,
+  )
+  raise "mn-processor samples matrix failed: #{log}" unless status.success?
+
+  samples_matrix = JSON.parse(File.read(mn_output).strip.delete_prefix("matrix="))
+  raise "mn-processor samples matrix must honour excluded-rubies" unless
+    samples_matrix.fetch("ruby").map { |r| r["version"] } == ["4.0"]
+
+  puts "PASS: mn-processor-rake matrices honour excluded-rubies"
 
   # Every job that runs the shared matrix must force the ruby platform for
   # the mswin-4.1 legs before setup-ruby's bundler-cache runs: no ucrt

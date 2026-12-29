@@ -16,6 +16,14 @@ on:
         type: string
         default: '[]'
         required: false
+      excluded-rubies:
+        description: >-
+          JSON array of Ruby versions to drop from this caller's matrix on
+          every OS, e.g. '["mswin-4.1"]' for a gem whose native dependencies
+          do not build under MSVC. Empty keeps the shared matrix.
+        type: string
+        default: '[]'
+        required: false
       cascade:
         description: >
           When true (default), fire tests-passed / do-release repository_dispatch
@@ -98,6 +106,7 @@ jobs:
     with:
       macos-runner: ${{ inputs.macos-runner }}
       required-rubies: ${{ inputs.required-rubies }}
+      excluded-rubies: ${{ inputs.excluded-rubies }}
 
   # rhoella is the stack's locale layer; a gemspec or Gemfile that declares
   # twitter_cldr / cldr-plurals-runtime-rb again fails here, for every gem on
