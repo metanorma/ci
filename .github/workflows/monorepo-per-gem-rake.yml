@@ -38,6 +38,13 @@ on:
         description: 'Name of event sent to initiate release'
         default: 'do-release'
         type: string
+      excluded-rubies:
+        description: >-
+          JSON array of Ruby versions to drop from this caller's matrix on
+          every OS, e.g. '["mswin-4.1"]'. Empty keeps the shared matrix.
+        type: string
+        default: '[]'
+        required: false
     secrets:
       pat_token:
         required: false
@@ -128,8 +135,12 @@ jobs:
         # ruby-builder ruby-4.1.0 ships darwin + ubuntu assets only. Keep in
         # step with prepare-rake.yml; drop a version once setup-ruby ships it.
         WINDOWS_UNAVAILABLE_RUBIES: '["4.1"]'
+        EXCLUDED_RUBIES: ${{ inputs.excluded-rubies }}
       run: |
-        value="$(jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" '
+        value="$(jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" --argjson excluded "${EXCLUDED_RUBIES:-[]}" '
+          # Caller-excluded Rubies vanish from the matrix before the cross
+          # product (see prepare-rake.yml).
+          .ruby |= map(select(.version as $v | $excluded | index($v) | not)) |
           [.os[] | select(startswith("windows-"))] as $windows |
           [.os[] | select(startswith("windows-") | not)] as $nonwindows |
           [.ruby[] | select(.version as $v | $missing | index($v))] as $rubies |

@@ -10,6 +10,7 @@ Called internally by `generic-rake.yml`. You should not need to call this direct
 |-------|----------|---------|-------------|
 | `macos-runner` | no | `''` | Add a `runner` override to each macOS matrix leg using `include`. Empty returns the existing matrix unchanged. |
 | `required-rubies` | no | `'[]'` | JSON array of Ruby versions the caller requires, e.g. `'["4.1"]'`. Those entries lose the shared `experimental: true` flag, so their legs run without `continue-on-error` and a failure fails the matrix. Empty keeps the shared flags. |
+| `excluded-rubies` | no | `'[]'` | JSON array of Ruby versions to drop from the caller's matrix on every OS, e.g. `'["mswin-4.1"]'`. The named rows vanish from `.ruby` before the OS cross product. Empty keeps the shared matrix unchanged. |
 
 The logical `os` label stays unchanged so callers retain their check names.
 Consumers opting into the override must use `${{ matrix.runner || matrix.os }}`
@@ -28,9 +29,15 @@ for `runs-on`, as `generic-rake.yml` does.
 ## Matrix rows
 
 `ruby-matrix.json` lists the Ruby versions; the `matrix` output is its
-Ruby × OS product with two exclusions:
+Ruby × OS product, minus any version in `excluded-rubies`, with two
+exclusions:
 
 - a version listed in `WINDOWS_UNAVAILABLE_RUBIES` (currently `4.1`, no
   RubyInstaller ucrt build) is excluded from the Windows legs;
 - an `mswin-*` row (the Windows-only MSVC build, e.g. `mswin-4.1`) is
   excluded from every non-Windows OS.
+
+A caller that cannot build a native dependency under MSVC passes
+`excluded-rubies: '["mswin-4.1"]'` (nokogiri / parsanol / sqlite3 do not
+build under MSVC): the `mswin-4.1` row is dropped from `.ruby` before the
+cross product, so no `mswin-4.1` leg is scheduled on any OS.

@@ -19,6 +19,15 @@ on:
         type: string
         default: '[]'
         required: false
+      excluded-rubies:
+        description: >-
+          JSON array of Ruby versions to drop from the caller's matrix on
+          every OS, e.g. '["mswin-4.1"]' for a gem whose native dependencies
+          do not build under MSVC. The named rows vanish from `.ruby` before
+          the OS cross product. Empty keeps the shared matrix unchanged.
+        type: string
+        default: '[]'
+        required: false
     outputs:
       head-tag:
         description: "Will be empty if there is no tag on HEAD"
@@ -110,8 +119,14 @@ jobs:
           # row (the MSVC build, setup-ruby v1.351.0+; see ruby-matrix.json).
           WINDOWS_UNAVAILABLE_RUBIES: '["4.1"]'
           REQUIRED_RUBIES: ${{ inputs.required-rubies }}
+          EXCLUDED_RUBIES: ${{ inputs.excluded-rubies }}
         run: |
-          value="$(jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" --argjson required "${REQUIRED_RUBIES:-[]}" '
+          value="$(jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" --argjson required "${REQUIRED_RUBIES:-[]}" --argjson excluded "${EXCLUDED_RUBIES:-[]}" '
+            # Caller-excluded Rubies vanish from the matrix before the cross
+            # product (e.g. a repository opts out of the Windows-only
+            # mswin-4.1 row when a native dependency does not build under
+            # MSVC).
+            .ruby |= map(select(.version as $v | $excluded | index($v) | not)) |
             # Caller-mandated Rubies lose the experimental flag first, so a
             # failure on them fails the matrix (generic-rake keys
             # `continue-on-error` off that flag).

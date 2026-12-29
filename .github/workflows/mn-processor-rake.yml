@@ -13,6 +13,13 @@ on:
         default: '.github/workflows/templates-matrix-part.json'
         required: false
         type: string
+      excluded-rubies:
+        description: >-
+          JSON array of Ruby versions to drop from this caller's matrix on
+          every OS, e.g. '["mswin-4.1"]'. Empty keeps the shared matrix.
+        type: string
+        default: '[]'
+        required: false
     secrets:
       pat_token:
         required: true
@@ -23,6 +30,8 @@ permissions:
 jobs:
   prepare:
     uses: metanorma/ci/.github/workflows/prepare-rake.yml@main
+    with:
+      excluded-rubies: ${{ inputs.excluded-rubies }}
 
   rake:
     name: Test on Ruby ${{ matrix.ruby.version }} ${{ matrix.os }}
@@ -69,6 +78,8 @@ jobs:
 
   build-matrices:
     runs-on: ubuntu-latest
+    env:
+      EXCLUDED_RUBIES: ${{ inputs.excluded-rubies }}
     outputs:
       flavor: ${{ steps.flavor.outputs.value }}
       samples-matrix: ${{ steps.build-samples-matrix.outputs.matrix }}
@@ -104,7 +115,7 @@ jobs:
             fi
           fi
           # keep the first non-experimental version for downstream builds
-          echo "$(jq '.ruby = ([.ruby[] | select(.experimental == false)][0:1])' ruby-matrix.json)" > ruby-matrix.json
+          echo "$(jq --argjson excluded "${EXCLUDED_RUBIES:-[]}" '.ruby = ([.ruby[] | select(.experimental == false) | select(.version as $v | $excluded | index($v) | not)][0:1])' ruby-matrix.json)" > ruby-matrix.json
           echo "matrix=$(jq -s add ${{ inputs.samples-matrix-json-file }} ruby-matrix.json | tr '\n' ' ')" >> $GITHUB_OUTPUT
 
       - id: build-templates-matrix
@@ -126,8 +137,9 @@ jobs:
           fi
           # mswin-4.1 is the Windows-only MSVC build of Ruby 4.1: never
           # schedule it on the non-Windows template legs (see prepare-rake.yml).
-          echo "matrix=$(jq -s '
+          echo "matrix=$(jq -s --argjson excluded "${EXCLUDED_RUBIES:-[]}" '
             add |
+            .ruby |= map(select(.version as $v | $excluded | index($v) | not)) |
             [.os[] | select(startswith("windows-") | not)] as $nonwindows |
             [.ruby[] | select(.version | startswith("mswin-"))] as $mswin |
             [$nonwindows[] as $os | $mswin[] | {os: $os, ruby: .}] as $skip |
