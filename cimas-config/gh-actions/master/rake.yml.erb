@@ -37,5 +37,17 @@ jobs:
 <%- if with_values.key?('release-event') -%>
       release-event: <%= with_values['release-event'] %>
 <%- end -%>
+<%- if with_values.key?('rspec-shards') -%>
+      rspec-shards: <%= with_values['rspec-shards'] %>
+<%- end -%>
+<%- if with_values.key?('spec-budget-minutes') -%>
+      spec-budget-minutes: <%= with_values['spec-budget-minutes'] %>
+<%- end -%>
+<%- if with_values.key?('job-timeout-minutes') -%>
+      job-timeout-minutes: <%= with_values['job-timeout-minutes'] %>
+<%- end -%>
+<%- if with_values.key?('max-parallel') -%>
+      max-parallel: <%= with_values['max-parallel'] %>
+<%- end -%>
     secrets:
       pat_token: ${{ secrets.METANORMA_CI_PAT_TOKEN }}

@@ -40,6 +40,10 @@ jobs:
 | `private-fonts` | no | `false` | Enable private fonts via fontist-repo-setup |
 | `private-fonts-username` | no | `metanorma-ci` | Username for private fonts repository |
 | `choco-cache` | no | `false` | Cache Chocolatey on Windows |
+| `rspec-shards` | no | `1` | Split the rspec suite across this many shards per matrix leg (a `shard` dimension 1..N in the matrix). Each leg runs only its share via the repository's `spec:shard` rake task, writes rspec JSON for a timing summary (step summary + `rspec-timing-*` artifact) and reports the slowest files. 1 keeps `bundle exec rake` unchanged. |
+| `spec-budget-minutes` | no | `0` | Wall-time budget in minutes for a test leg (per shard when sharded; the whole suite when unsharded with this option set): the leg fails when exceeded. 0 disables the budget. |
+| `job-timeout-minutes` | no | `360` | Job-level timeout for each test matrix leg (minutes). Caps a hung spec below GitHub's 360-minute default. |
+| `max-parallel` | no | `6` | Maximum number of matrix legs to run concurrently. Raise it alongside `rspec-shards` so the shards run in parallel. |
 
 ## Secrets
 
@@ -51,6 +55,14 @@ jobs:
 
 1. Calls `prepare-rake.yml` to resolve the test matrix.
 2. Runs `bundle exec rake` across all Ruby versions and OSes.
+   With `rspec-shards > 1` (or `spec-budget-minutes > 0`) each leg runs
+   `bundle exec rake spec:shard` with `SPEC_SHARD`, `SPEC_SHARD_TOTAL`,
+   `SPEC_JSON_OUT` and `SPEC_BUDGET_MINUTES`: the repository's `spec:shard`
+   task runs its deterministic shard of the spec files, prints a timing
+   summary (slowest files) to the job log and `$GITHUB_STEP_SUMMARY`, and
+   fails when the wall-time budget is exceeded; the rspec JSON is uploaded
+   as the `rspec-timing-*` artifact. metanorma's `script/spec_shard.rb`
+   (metanorma#2105) is the reference implementation.
 3. When `cascade: true` (default): on success, dispatches `tests-passed` event; if the ref is a tag (`refs/tags/v*`), also dispatches `do-release` (triggers the release pipeline).
 4. When `cascade: false`: matrix only — no repository_dispatch. Callers may declare `permissions: contents: read`.
 
