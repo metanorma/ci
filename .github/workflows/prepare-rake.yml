@@ -28,6 +28,16 @@ on:
         type: string
         default: '[]'
         required: false
+      rspec-shards:
+        description: >-
+          Split the rspec suite across this many parallel shards per matrix
+          leg: the matrix gains a `shard` dimension 1..N (metanorma#2105).
+          Requires the caller to provide a `spec:shard` rake task that honours
+          SPEC_SHARD / SPEC_SHARD_TOTAL (see generic-rake's `rspec-shards`).
+          1 (default) keeps the matrix unchanged.
+        type: number
+        default: 1
+        required: false
     outputs:
       head-tag:
         description: "Will be empty if there is no tag on HEAD"
@@ -120,8 +130,9 @@ jobs:
           WINDOWS_UNAVAILABLE_RUBIES: '["4.1"]'
           REQUIRED_RUBIES: ${{ inputs.required-rubies }}
           EXCLUDED_RUBIES: ${{ inputs.excluded-rubies }}
+          RSPEC_SHARDS: ${{ inputs.rspec-shards }}
         run: |
-          value="$(jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" --argjson required "${REQUIRED_RUBIES:-[]}" --argjson excluded "${EXCLUDED_RUBIES:-[]}" '
+          value="$(jq -c --argjson missing "$WINDOWS_UNAVAILABLE_RUBIES" --argjson required "${REQUIRED_RUBIES:-[]}" --argjson excluded "${EXCLUDED_RUBIES:-[]}" --argjson shards "${RSPEC_SHARDS:-1}" '
             # Caller-excluded Rubies vanish from the matrix before the cross
             # product (e.g. a repository opts out of the Windows-only
             # mswin-4.1 row when a native dependency does not build under
@@ -142,7 +153,10 @@ jobs:
             [$nonwindows[] as $os | $mswin[] | {os: $os, ruby: .}] as $mswin_skip |
             if (($skip + $mswin_skip) | length) > 0
             then .exclude = ((.exclude // []) + $skip + $mswin_skip)
-            else . end
+            else . end |
+            # rspec sharding (metanorma#2105): a `shard` dimension multiplies
+            # every (os, ruby) leg by 1..N when the caller asks for shards.
+            if $shards > 1 then .shard = [range(1; $shards + 1)] else . end
           ' "$RUNNER_TEMP/ruby-matrix.json")"
           if [ -n "$MACOS_RUNNER" ]; then
             # Keep os as the check-name identity; include only changes scheduling.

@@ -93,6 +93,39 @@ on:
         type: boolean
         default: false
         required: false
+      rspec-shards:
+        description: >-
+          Split the rspec suite across this many shards per matrix leg: the
+          matrix gains a `shard` dimension 1..N and each leg runs only its
+          share of the spec files (metanorma#2105). The repository must
+          provide a `spec:shard` rake task that honours SPEC_SHARD /
+          SPEC_SHARD_TOTAL / SPEC_JSON_OUT / SPEC_BUDGET_MINUTES (metanorma's
+          script/spec_shard.rb is the reference). 1 (default) runs
+          `bundle exec rake` unchanged.
+        type: number
+        default: 1
+        required: false
+      spec-budget-minutes:
+        description: >-
+          Wall-time budget in minutes for a test leg: the runner fails when a
+          leg exceeds it (metanorma#2105). With rspec-shards > 1 the budget
+          applies to each shard; with the shard task used unsharded (total 1)
+          it applies to the whole suite. 0 (default) disables the budget.
+        type: number
+        default: 0
+        required: false
+      job-timeout-minutes:
+        description: >-
+          Job-level timeout for each test matrix leg, in minutes. Caps a hung
+          spec below GitHub's 360-minute default.
+        type: number
+        default: 360
+        required: false
+      max-parallel:
+        description: 'Maximum number of matrix legs to run concurrently'
+        type: number
+        default: 6
+        required: false
     secrets:
       pat_token:
         required: false
@@ -107,6 +140,7 @@ jobs:
       macos-runner: ${{ inputs.macos-runner }}
       required-rubies: ${{ inputs.required-rubies }}
       excluded-rubies: ${{ inputs.excluded-rubies }}
+      rspec-shards: ${{ inputs.rspec-shards }}
 
   # rhoella is the stack's locale layer; a gemspec or Gemfile that declares
   # twitter_cldr / cldr-plurals-runtime-rb again fails here, for every gem on
@@ -116,8 +150,9 @@ jobs:
     uses: metanorma/ci/.github/workflows/locale-layer-gate.yml@main
 
   rake:
-    name: Test on Ruby ${{ matrix.ruby.version }} ${{ matrix.os }}
+    name: Test on Ruby ${{ matrix.ruby.version }} ${{ matrix.os }}${{ matrix.shard != null && format(' (shard {0}/{1})', matrix.shard, inputs.rspec-shards) || '' }}
     runs-on: ${{ matrix.runner || matrix.os }}
+    timeout-minutes: ${{ inputs.job-timeout-minutes }}
 
     needs: prepare
 
@@ -131,13 +166,13 @@ jobs:
       BUNDLE_FORCE_RUBY_PLATFORM: ${{ matrix.ruby.version == 'mswin-4.1' && 'true' || '' }}
 
     concurrency:
-      group: '${{ github.workflow }}-${{ matrix.os }}-${{ matrix.ruby.version }}-${{ github.head_ref || github.ref_name }}'
+      group: '${{ github.workflow }}-${{ matrix.os }}-${{ matrix.ruby.version }}-${{ matrix.shard || 1 }}-${{ github.head_ref || github.ref_name }}'
       cancel-in-progress: true
 
     continue-on-error: ${{ matrix.ruby.experimental }}
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: ${{ inputs.max-parallel }}
       matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
 
     defaults:
@@ -197,7 +232,31 @@ jobs:
           private-fonts-username: ${{ inputs.private-fonts-username }}
           use-bundler: 'true'
 
-      - run: bundle exec rake
+      - name: Run the spec suite
+        if: ${{ inputs.rspec-shards <= 1 && inputs.spec-budget-minutes == 0 }}
+        run: bundle exec rake
+
+      # Sharded run (metanorma#2105): the repository's spec:shard task picks
+      # its shard of the spec files, writes rspec JSON for the timing summary
+      # and enforces SPEC_BUDGET_MINUTES. Also used unsharded (total 1) when a
+      # wall-time budget is set.
+      - name: Run the spec shard
+        if: ${{ inputs.rspec-shards > 1 || inputs.spec-budget-minutes > 0 }}
+        env:
+          SPEC_SHARD: ${{ matrix.shard || 1 }}
+          SPEC_SHARD_TOTAL: ${{ inputs.rspec-shards }}
+          SPEC_JSON_OUT: rspec-shard-${{ matrix.shard || 1 }}.json
+          SPEC_BUDGET_MINUTES: ${{ inputs.spec-budget-minutes }}
+        run: bundle exec rake spec:shard
+
+      - name: Upload the shard timing
+        if: ${{ always() && (inputs.rspec-shards > 1 || inputs.spec-budget-minutes > 0) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rspec-timing-${{ matrix.ruby.version }}-${{ matrix.os }}-shard${{ matrix.shard || 1 }}
+          path: rspec-shard-${{ matrix.shard || 1 }}.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   tests-passed:
     # pull_request events cannot fire repository_dispatch with the
