@@ -105,7 +105,7 @@ jobs:
           key: fontist-${{ runner.os }}
           restore-keys: fontist-${{ runner.os }}
 
-      - uses: actions-mn/cli/new@main
+      - uses: actions-mn/cli/new@v1
         with:
           type: ${{ matrix.type }}
           doctype: ${{ matrix.doctype }}
@@ -134,7 +134,7 @@ jobs:
 
       - run: cat test/${{ matrix.doctype }}/metanorma.yml
 
-      - uses: actions-mn/site-gen@main
+      - uses: actions-mn/site-gen@v1
         with:
           source-path: test/${{ matrix.doctype }}
           agree-to-terms: true

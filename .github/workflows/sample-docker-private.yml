@@ -63,6 +63,6 @@ jobs:
       # https://github.com/metanorma/metanorma-docker-private/issues/16
       # - uses: metanorma/ci/docker-gem-install@main
 
-      - uses: actions-mn/build-and-publish@main
+      - uses: actions-mn/build-and-publish@v1
         with:
           agree-to-terms: true

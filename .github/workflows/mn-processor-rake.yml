@@ -183,7 +183,7 @@ jobs:
         rubygems: ${{ matrix.ruby.rubygems }}
         bundler-cache: true
 
-    - uses: actions-mn/cli/new@main
+    - uses: actions-mn/cli/new@v1
       with:
         type: ${{ matrix.type }}
         doctype: ${{ matrix.doctype }}
@@ -234,7 +234,7 @@ jobs:
       with:
         setup-tools: 'xml2rfc'
 
-    - uses: actions-mn/site-gen@v2
+    - uses: actions-mn/site-gen@v1
       with:
         source-path: template
         config-file: ${{ steps.config-file-template.outputs.config-file }}
@@ -355,7 +355,7 @@ jobs:
       with:
         setup-tools: 'xml2rfc'
 
-    - uses: actions-mn/site-gen@v2
+    - uses: actions-mn/site-gen@v1
       with:
         source-path: samples
         config-file: ${{ steps.config-file-samples.outputs.config-file }}

@@ -29,7 +29,7 @@ jobs:
           token: ${{ secrets.pat_token || github.token }}
           submodules: true
 
-      - uses: actions-mn/setup@main
+      - uses: actions-mn/setup@v1
 
       - if: ${{ inputs.private-fonts == 'true' }}
         uses: metanorma/ci/fontist-repo-setup@main
@@ -39,7 +39,7 @@ jobs:
 
       - run: rm Gemfile
 
-      - uses: actions-mn/build-and-publish@main
+      - uses: actions-mn/build-and-publish@v1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           agree-to-terms: true

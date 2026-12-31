@@ -28,7 +28,7 @@ jobs:
           submodules: true
 
       - name: Setup Flavor
-        uses: actions-mn/setup-flavors@main
+        uses: actions-mn/setup-flavors@v1
         with:
           extra-flavors: <%= flavor %>
           github-packages-token: ${{ secrets.METANORMA_CI_PAT_TOKEN }}
@@ -41,7 +41,7 @@ jobs:
           fontist repo update metanorma
 
       - name: Metanorma generate site
-        uses: actions-mn/build-and-publish@main
+        uses: actions-mn/build-and-publish@v1
         with:
           agree-to-terms: true
           destination: artifact
