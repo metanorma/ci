@@ -6,7 +6,7 @@ SVG := $(patsubst models/%.lml,images/%.svg,$(SRC))
 all: $(SVG) verify-images
 
 images/%.svg: models/%.lml
-	lutaml-lml generate $< --layout elk -o $@ -t svg
+	lutaml-diagram generate $< --layout elk -o $@ -t svg
 
 # Defensive content-type check (the ci#302/#303 gate, restated for SVG).
 # The retired lutaml-lml PNG renderer silently wrote Graphviz dot source
